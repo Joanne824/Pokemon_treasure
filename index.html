@@ -177,7 +177,7 @@
       <div class="brand">
         <span>貨櫃情報拍賣</span>
         <span class="badge">12×12 完整 151・無時間限制</span>
-        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.2.4</span>
+        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.2.5</span>
       </div>
       <div class="header-actions">
         <span id="syncBadge" class="badge" style="background:rgba(148,163,184,0.16);color:#cbd5e1;border-color:#475569;">本機模式</span>
@@ -190,7 +190,7 @@
     <section id="screenLobby" class="screen active">
       <div class="lobby">
         <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.2.4</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.2.5</span></div>
           <div class="field"><label>輸入名稱</label><input id="inputName" value="玩家 A" maxlength="12" /></div>
           <div style="display:flex; gap:8px;"><button class="primary" style="flex:1" onclick="createRoom()">創建房間</button></div>
           <div class="field"><label>輸入房號</label><input id="inputRoomCode" placeholder="例如 8429" maxlength="6" /></div>
@@ -269,6 +269,7 @@
                 <input id="bidInput" type="number" step="1000" style="width:130px;" />
                 <button id="btnBid" class="primary" onclick="submitBid()">確認出價</button>
                 <button id="btnFold" class="danger" onclick="foldAuction()">放棄</button>
+                <button id="btnSettleNow" class="success" onclick="manualSettleAuction()" style="display:none;">結算</button>
               </div>
             </div>
             <div class="me-box">
@@ -326,7 +327,7 @@
     const TOTAL_ROUNDS = 5;
     const START_MONEY = 5000000;
     const MIN_INCREMENT = 1000;
-    const APP_VERSION = "v1.2.4";
+    const APP_VERSION = "v1.2.5";
     const DEFAULT_FB_CONFIG = {
       apiKey: "AIzaSyACRnTWTgqqidQ6VhqvX5KCp8CY6u5_bvo",
       authDomain: "pokemon-treasure.firebaseapp.com",
@@ -950,6 +951,14 @@
         const hasAi = state.players.some(p => !p.isHuman);
         btnAi.style.display = hasAi ? 'inline-block' : 'none';
       }
+      const btnSettle = document.getElementById('btnSettleNow');
+      if (btnSettle) {
+        const othersFolded = state.highestBidderId !== null &&
+          state.foldedIds.size >= state.players.length - 1 &&
+          !state.foldedIds.has(state.highestBidderId);
+        const iAmLeader = !!(me && state.highestBidderId === me.id);
+        btnSettle.style.display = (othersFolded && iAmLeader && !state.settledThisRound) ? 'inline-block' : 'none';
+      }
       if (forceTab || !document.getElementById('tabBody').innerHTML) renderTab();
     }
 
@@ -1159,6 +1168,53 @@
 
       settleRoundLocal();
       return true;
+    }
+
+    function manualSettleAuction() {
+      if (state.settledThisRound) return;
+      const me = getMe();
+      const othersFolded = state.highestBidderId !== null &&
+        state.foldedIds.size >= state.players.length - 1 &&
+        !state.foldedIds.has(state.highestBidderId);
+      if (!othersFolded || !me || state.highestBidderId !== me.id) {
+        return showToast('尚未滿足結算條件');
+      }
+      const settleNow = () => {
+        if (state.settledThisRound) return;
+        state.settledThisRound = true;
+        clearTimeout(state.settlementTimer);
+        const winner = state.players.find(p => p.id === state.highestBidderId) || null;
+        const totalValue = state.containerItems.reduce((s, it) => s + it.value, 0);
+        const winningBid = winner ? state.highestBid : 0;
+        const profit = winner ? (totalValue - winningBid) : 0;
+        if (winner) {
+          winner.money = (winner.money || 0) - winningBid + totalValue;
+        }
+        state.players.forEach(p => p.profits.push(winner && p.id === winner.id ? profit : 0));
+        const winnerSnapshot = winner ? {
+          id: winner.id,
+          name: winner.name,
+          avatar: winner.avatar,
+          money: winner.money,
+          isHuman: winner.isHuman,
+          isHost: winner.isHost,
+          isReady: winner.isReady
+        } : null;
+        state.lastSettlement = { winner: winnerSnapshot, totalValue, profit, winningBid, items: state.containerItems };
+        pushRoomState({ status: 'settlement', settledRound: state.round, lastSettlement: state.lastSettlement });
+        openSettlement();
+      };
+      if (fbDb && state.roomCode) {
+        const lockRef = fbDb.ref(`rooms/${state.roomCode}/settledRound`);
+        lockRef.transaction((cur) => {
+          if (cur === state.round) return;
+          return state.round;
+        }, (err, committed) => {
+          if (!err && committed) settleNow();
+        });
+      } else {
+        settleNow();
+      }
     }
 
     function getSettlementItems() {
