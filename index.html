@@ -177,7 +177,7 @@
       <div class="brand">
         <span>貨櫃情報拍賣</span>
         <span class="badge">12×12 完整 151・無時間限制</span>
-        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.1.4</span>
+        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.2.0</span>
       </div>
       <div class="header-actions">
         <span id="syncBadge" class="badge" style="background:rgba(148,163,184,0.16);color:#cbd5e1;border-color:#475569;">本機模式</span>
@@ -190,7 +190,7 @@
     <section id="screenLobby" class="screen active">
       <div class="lobby">
         <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.1.4</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.2.0</span></div>
           <div class="field"><label>輸入名稱</label><input id="inputName" value="玩家 A" maxlength="12" /></div>
           <div style="display:flex; gap:8px;"><button class="primary" style="flex:1" onclick="createRoom()">創建房間</button></div>
           <div class="field"><label>輸入房號</label><input id="inputRoomCode" placeholder="例如 8429" maxlength="6" /></div>
@@ -323,7 +323,7 @@
     const TOTAL_ROUNDS = 5;
     const START_MONEY = 5000000;
     const MIN_INCREMENT = 1000;
-    const APP_VERSION = "v1.1.4";
+    const APP_VERSION = "v1.2.0";
     const DEFAULT_FB_CONFIG = {
       apiKey: "AIzaSyACRnTWTgqqidQ6VhqvX5KCp8CY6u5_bvo",
       authDomain: "pokemon-treasure.firebaseapp.com",
@@ -504,6 +504,7 @@
             clueSpent: p.clueSpent || 0
           }));
           state.round = data.round || 1;
+          state.settledThisRound = (data.settledRound === state.round);
           state.highestBid = data.highestBid || 0;
           state.highestBidderId = data.highestBidderId || null;
           state.foldedIds = new Set(Object.keys(data.foldedIds || {}));
@@ -785,16 +786,27 @@
       });
     }
 
+    function amIHost() {
+      if (!state.inRoom || !state.players.length) return true;
+      const me = state.players.find(p => p.id === myPlayerId);
+      return !!(me && me.isHost);
+    }
+
     function startGame() {
       if (state.players.length < 2) return showToast('至少需要 2 人才能開始遊戲');
+      if (fbDb && state.roomCode && !amIHost()) {
+        return showToast('只有房主可以開始遊戲');
+      }
       state.players.forEach(p => { p.money = START_MONEY; p.profits = []; p.clueSpent = 0; });
-      state.round = 1; startRound();
+      state.round = 1;
+      startRound();
     }
     function startRound() {
       clearTimeout(state.settlementTimer);
+      state.settledThisRound = false;
       state.containerItems = packContainer12x12();
       state.highestBid = 0; state.highestBidderId = null; state.foldedIds = new Set(); state.boughtClues = []; state.refreshCount = 0;
-      generateShopClues(); showScreen('screenAuction'); syncBidInput(); renderAuction();
+      generateShopClues(); showScreen('screenAuction'); syncBidInput(); renderAuction(); pushRoomState({ status: 'auction', settledRound: null, lastSettlement: null });
     }
     function showScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -987,8 +999,8 @@
       }
     }
 
-    function refreshShop() { const me = state.players[0]; const cost = refreshCost(); if (me.money < cost) return showToast('資金不足'); me.money -= cost; me.clueSpent += cost; state.refreshCount++; generateShopClues(); renderAuction(); }
-    function buyClue(id) { const me = state.players[0]; const idx = state.shopClues.findIndex(c => c.id === id); if (idx === -1) return; const clue = state.shopClues[idx]; if (me.money < clue.price) return showToast('資金不足'); me.money -= clue.price; me.clueSpent += clue.price; state.boughtClues.push(clue); state.shopClues.splice(idx, 1); renderAuction(); showToast('已購買：' + clue.name); }
+    function refreshShop() { const me = state.players[0]; const cost = refreshCost(); if (me.money < cost) return showToast('資金不足'); me.money -= cost; me.clueSpent += cost; state.refreshCount++; generateShopClues(); renderAuction(); pushRoomState({ status: 'auction' }); }
+    function buyClue(id) { const me = state.players[0]; const idx = state.shopClues.findIndex(c => c.id === id); if (idx === -1) return; const clue = state.shopClues[idx]; if (me.money < clue.price) return showToast('資金不足'); me.money -= clue.price; me.clueSpent += clue.price; state.boughtClues.push(clue); state.shopClues.splice(idx, 1); renderAuction(); pushRoomState({ status: 'auction' }); showToast('已購買：' + clue.name); }
     function syncBidInput() { document.getElementById('bidInput').value = (state.highestBid || 0) + MIN_INCREMENT; }
     function addBid(delta) { const el = document.getElementById('bidInput'); el.value = Math.max(Number(el.value) || 0, state.highestBid + MIN_INCREMENT) + delta; }
     function submitBid() { const me = state.players[0]; if (state.foldedIds.has(me.id)) return; const val = Number(document.getElementById('bidInput').value); const minNeed = (state.highestBid || 0) + MIN_INCREMENT; if (!val || val < minNeed) return showToast('最低需出 ' + fmtMoney(minNeed)); if (val > me.money) return showToast('超過可用資金'); state.highestBid = val; state.highestBidderId = me.id; syncBidInput(); renderAuction(); if (!checkAuctionEnd()) pushRoomState({ status: 'auction' }); }
@@ -1018,19 +1030,44 @@
     }
 
     function checkAuctionEnd() {
+      if (state.settledThisRound) return true;
       const totalPlayers = state.players.length;
       const foldedCount = state.foldedIds.size;
       const allFolded = foldedCount >= totalPlayers;
       const othersFoldedWithLeader = state.highestBidderId !== null && foldedCount >= totalPlayers - 1 && !state.foldedIds.has(state.highestBidderId);
       if (!allFolded && !othersFoldedWithLeader) return false;
-      clearTimeout(state.settlementTimer);
-      const winner = othersFoldedWithLeader ? state.players.find(p => p.id === state.highestBidderId) : null;
-      const totalValue = state.containerItems.reduce((s, it) => s + it.value, 0);
-      const profit = winner ? (winner.money -= state.highestBid, totalValue - state.highestBid) : 0;
-      state.players.forEach(p => p.profits.push(winner && p.id === winner.id ? profit : 0));
-      state.lastSettlement = { winner, totalValue, profit, winningBid: state.highestBid, items: state.containerItems };
-      pushRoomState({ status: 'settlement', lastSettlement: state.lastSettlement });
-      openSettlement();
+
+      const settleRoundLocal = () => {
+        if (state.settledThisRound) return;
+        state.settledThisRound = true;
+        clearTimeout(state.settlementTimer);
+        const winner = othersFoldedWithLeader ? state.players.find(p => p.id === state.highestBidderId) : null;
+        const totalValue = state.containerItems.reduce((s, it) => s + it.value, 0);
+        const winningBid = winner ? state.highestBid : 0;
+        const profit = winner ? (totalValue - winningBid) : 0;
+        if (winner) {
+          winner.money = (winner.money || 0) - winningBid + totalValue;
+        }
+        state.players.forEach(p => p.profits.push(winner && p.id === winner.id ? profit : 0));
+        state.lastSettlement = { winner, totalValue, profit, winningBid, items: state.containerItems };
+        pushRoomState({ status: 'settlement', settledRound: state.round, lastSettlement: state.lastSettlement });
+        openSettlement();
+      };
+
+      if (fbDb && state.roomCode) {
+        const lockRef = fbDb.ref(`rooms/${state.roomCode}/settledRound`);
+        lockRef.transaction((cur) => {
+          if (cur === state.round) return; // abort if already settled
+          return state.round;
+        }, (err, committed) => {
+          if (!err && committed) {
+            settleRoundLocal();
+          }
+        });
+        return true;
+      }
+
+      settleRoundLocal();
       return true;
     }
 
@@ -1090,12 +1127,17 @@
     }
 
     function nextRoundOrFinal() {
+      if (fbDb && state.roomCode && !amIHost()) {
+        return showToast('只有房主可以推進到下一輪');
+      }
       clearTimeout(state.settlementTimer);
       if (state.round < TOTAL_ROUNDS) {
-        const rIdx = state.round - 1;
-        state.players.forEach(p => { const lastProfit = p.profits[rIdx] || 0; if (lastProfit > 0) p.money += lastProfit; });
-        state.round++; startRound();
-      } else openFinalSettlement();
+        state.round++;
+        startRound();
+        pushRoomState({ status: 'auction', settledRound: null, lastSettlement: null });
+      } else {
+        openFinalSettlement();
+      }
     }
 
     function openFinalSettlement() {
