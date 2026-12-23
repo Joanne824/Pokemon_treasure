@@ -529,9 +529,8 @@
             openFinalSettlement();
           } else {
             showScreen('screenLobby');
-            const vb = document.getElementById('versionBadge'); if (vb) vb.textContent = APP_VERSION;
-    const vb = document.getElementById('versionBadge');
-    if (vb) vb.textContent = APP_VERSION;
+            const vb = document.getElementById('versionBadge');
+            if (vb) vb.textContent = APP_VERSION;
     renderLobby();
           }
         } finally {
