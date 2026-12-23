@@ -177,7 +177,7 @@
       <div class="brand">
         <span>貨櫃情報拍賣</span>
         <span class="badge">12×12 完整 151・無時間限制</span>
-        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.2.2</span>
+        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.2.4</span>
       </div>
       <div class="header-actions">
         <span id="syncBadge" class="badge" style="background:rgba(148,163,184,0.16);color:#cbd5e1;border-color:#475569;">本機模式</span>
@@ -190,7 +190,7 @@
     <section id="screenLobby" class="screen active">
       <div class="lobby">
         <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.2.2</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.2.4</span></div>
           <div class="field"><label>輸入名稱</label><input id="inputName" value="玩家 A" maxlength="12" /></div>
           <div style="display:flex; gap:8px;"><button class="primary" style="flex:1" onclick="createRoom()">創建房間</button></div>
           <div class="field"><label>輸入房號</label><input id="inputRoomCode" placeholder="例如 8429" maxlength="6" /></div>
@@ -198,11 +198,11 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <div class="field">
               <label>房間總人數（2 人以上可開）</label>
-              <input id="inputMaxPlayers" type="number" min="2" max="8" value="4" onchange="syncAiMax()" />
+              <input id="inputMaxPlayers" type="number" min="2" max="8" value="2" onchange="syncAiMax()" />
             </div>
             <div class="field">
               <label>加入 AI 朋友數量（可選 0～上限-1）</label>
-              <input id="inputAiCount" type="number" min="0" max="3" value="1" />
+              <input id="inputAiCount" type="number" min="0" max="1" value="0" />
             </div>
           </div>
           <div style="font-size:12px; color:var(--muted); line-height:1.5;">
@@ -222,8 +222,11 @@
           </div>
           <div id="lobbyPlayers" class="player-list"></div>
           <div class="lobby-footer">
-            <span id="lobbyCount">人數：4 / 4</span>
-            <button class="success" onclick="startGame()">開始遊戲</button>
+            <span id="lobbyCount">人數：2 / 2</span>
+            <div style="display:flex; gap:8px;">
+              <button id="btnReady" class="primary" onclick="toggleReady()" style="display:none;">準備</button>
+              <button id="btnStartGame" class="success" onclick="startGame()">開始遊戲</button>
+            </div>
           </div>
         </div>
       </div>
@@ -260,7 +263,7 @@
                 <button onclick="addBid(10000)">+10k</button>
                 <button onclick="addBid(50000)">+50k</button>
                 <button onclick="addBid(100000)">+100k</button>
-                <button onclick="aiStepBid()">AI 模擬出價</button>
+                <button id="btnAiBid" onclick="aiStepBid()">AI 模擬出價</button>
               </div>
               <div class="bid-actions">
                 <input id="bidInput" type="number" step="1000" style="width:130px;" />
@@ -323,7 +326,7 @@
     const TOTAL_ROUNDS = 5;
     const START_MONEY = 5000000;
     const MIN_INCREMENT = 1000;
-    const APP_VERSION = "v1.2.2";
+    const APP_VERSION = "v1.2.4";
     const DEFAULT_FB_CONFIG = {
       apiKey: "AIzaSyACRnTWTgqqidQ6VhqvX5KCp8CY6u5_bvo",
       authDomain: "pokemon-treasure.firebaseapp.com",
@@ -578,7 +581,7 @@
 
     function buildRoomPlayers(humanName, aiCount) {
       const list = [
-        { id: myPlayerId, name: humanName || '玩家 A', avatar: '😎', money: START_MONEY, isHuman: true, isHost: true, profits: [], clueSpent: 0, joinedAt: Date.now() }
+        { id: myPlayerId, name: humanName || '玩家 A', avatar: '😎', money: START_MONEY, isHuman: true, isHost: true, isReady: true, profits: [], clueSpent: 0, joinedAt: Date.now() }
       ];
       const aiAvatars = ['🦊', '🦉', '🐼', '🐨', '🐯', '🐸'];
       for (let i = 0; i < aiCount; i++) {
@@ -589,6 +592,7 @@
           money: START_MONEY,
           isHuman: false,
           isHost: false,
+          isReady: true,
           profits: [],
           clueSpent: 0,
           joinedAt: Date.now() + i + 1
@@ -653,7 +657,7 @@
           state.maxPlayers = maxP;
           fbDb.ref(`rooms/${code}/players/${myPlayerId}`).set({
             id: myPlayerId, name: humanName, avatar: '😎', money: START_MONEY,
-            isHuman: true, isHost: false, profits: [], clueSpent: 0, joinedAt: Date.now()
+            isHuman: true, isHost: false, isReady: false, profits: [], clueSpent: 0, joinedAt: Date.now()
           });
           subscribeRoom(code);
         }).catch(() => {
@@ -678,6 +682,16 @@
       renderLobby();
       showToast('已離開房間');
     }
+    function toggleReady() {
+      const me = getMe();
+      if (!me || me.isHost) return;
+      me.isReady = !me.isReady;
+      renderLobby();
+      if (fbDb && state.roomCode) {
+        fbDb.ref(`rooms/${state.roomCode}/players/${me.id}/isReady`).set(me.isReady);
+      }
+    }
+
     function renderLobby() {
       const roomCard = document.getElementById('lobbyRoomCard');
       if (!state.inRoom || !state.players.length) {
@@ -686,11 +700,26 @@
       }
       roomCard.style.display = 'flex';
       document.getElementById('roomCodeLabel').textContent = '房號：' + state.roomCode;
-      const maxP = state.maxPlayers || Number(document.getElementById('inputMaxPlayers')?.value) || 4;
+      const maxP = state.maxPlayers || Number(document.getElementById('inputMaxPlayers')?.value) || 2;
       document.getElementById('lobbyCount').textContent = `人數：${state.players.length} / ${maxP}`;
-      document.getElementById('lobbyPlayers').innerHTML = state.players.map(p => `
-        <div class="player-chip"><div class="avatar">${p.avatar}</div><div><div style="font-weight:700">${p.name}</div><div style="font-size:12px;color:var(--muted)">${p.isHuman ? '你（房主）' : '朋友／AI 位'}</div></div></div>
-      `).join('');
+      document.getElementById('lobbyPlayers').innerHTML = state.players.map(p => {
+        const roleText = p.isHost ? '房主' : (p.isHuman ? (p.isReady ? '已準備' : '未準備') : 'AI 朋友');
+        return `<div class="player-chip"><div class="avatar">${p.avatar}</div><div><div style="font-weight:700">${p.name}</div><div style="font-size:12px;color:var(--muted)">${roleText}</div></div></div>`;
+      }).join('');
+
+      const me = getMe();
+      const btnReady = document.getElementById('btnReady');
+      const btnStart = document.getElementById('btnStartGame');
+      const isHost = !!(me && me.isHost);
+      const allNonHostReady = state.players.filter(p => !p.isHost).every(p => p.isReady !== false);
+      if (btnReady) {
+        btnReady.style.display = isHost ? 'none' : 'inline-block';
+        btnReady.textContent = (me && me.isReady) ? '取消準備' : '準備';
+      }
+      if (btnStart) {
+        btnStart.style.display = isHost ? 'inline-block' : 'none';
+        btnStart.disabled = state.players.length < 2 || !allNonHostReady;
+      }
     }
     function parseSize(sz) { const [w, h] = sz.split('x').map(Number); return { w, h }; }
 
@@ -797,7 +826,11 @@
     }
 
     function startGame() {
+      const me = getMe();
+      if (state.inRoom && me && !me.isHost) return showToast('只有房主可以開始遊戲');
       if (state.players.length < 2) return showToast('至少需要 2 人才能開始遊戲');
+      const allNonHostReady = state.players.filter(p => !p.isHost).every(p => p.isReady !== false);
+      if (!allNonHostReady) return showToast('尚有玩家尚未按下準備');
       state.players.forEach(p => { p.money = START_MONEY; p.profits = []; p.clueSpent = 0; });
       state.round = 1; startRound();
     }
@@ -911,6 +944,11 @@
           state.containerItems.filter(it => it.w * it.h >= 4).forEach(it => appendBox(layer, it, '#38bdf8', null, false, true));
         }
       });
+      }
+      const btnAi = document.getElementById('btnAiBid');
+      if (btnAi) {
+        const hasAi = state.players.some(p => !p.isHuman);
+        btnAi.style.display = hasAi ? 'inline-block' : 'none';
       }
       if (forceTab || !document.getElementById('tabBody').innerHTML) renderTab();
     }
@@ -1092,7 +1130,16 @@
           winner.money = (winner.money || 0) - winningBid + totalValue;
         }
         state.players.forEach(p => p.profits.push(winner && p.id === winner.id ? profit : 0));
-        state.lastSettlement = { winner, totalValue, profit, winningBid, items: state.containerItems };
+        const winnerSnapshot = winner ? {
+          id: winner.id,
+          name: winner.name,
+          avatar: winner.avatar,
+          money: winner.money,
+          isHuman: winner.isHuman,
+          isHost: winner.isHost,
+          isReady: winner.isReady
+        } : null;
+        state.lastSettlement = { winner: winnerSnapshot, totalValue, profit, winningBid, items: state.containerItems };
         pushRoomState({ status: 'settlement', settledRound: state.round, lastSettlement: state.lastSettlement });
         openSettlement();
       };
