@@ -948,7 +948,7 @@
     function buyClue(id) { const me = state.players[0]; const idx = state.shopClues.findIndex(c => c.id === id); if (idx === -1) return; const clue = state.shopClues[idx]; if (me.money < clue.price) return showToast('資金不足'); me.money -= clue.price; me.clueSpent += clue.price; state.boughtClues.push(clue); state.shopClues.splice(idx, 1); renderAuction(); showToast('已購買：' + clue.name); }
     function syncBidInput() { document.getElementById('bidInput').value = (state.highestBid || 0) + MIN_INCREMENT; }
     function addBid(delta) { const el = document.getElementById('bidInput'); el.value = Math.max(Number(el.value) || 0, state.highestBid + MIN_INCREMENT) + delta; }
-    function submitBid() { const me = state.players[0]; if (state.foldedIds.has(me.id)) return; const val = Number(document.getElementById('bidInput').value); const minNeed = (state.highestBid || 0) + MIN_INCREMENT; if (!val || val < minNeed) return showToast('最低需出 ' + fmtMoney(minNeed)); if (val > me.money) return showToast('超過可用資金'); state.highestBid = val; state.highestBidderId = me.id; syncBidInput(); renderAuction(); checkAuctionEnd(); }
+    function submitBid() { const me = state.players[0]; if (state.foldedIds.has(me.id)) return; const val = Number(document.getElementById('bidInput').value); const minNeed = (state.highestBid || 0) + MIN_INCREMENT; if (!val || val < minNeed) return showToast('最低需出 ' + fmtMoney(minNeed)); if (val > me.money) return showToast('超過可用資金'); state.highestBid = val; state.highestBidderId = me.id; syncBidInput(); renderAuction(); if (!checkAuctionEnd()) pushRoomState({ status: 'auction' }); }
 
     function foldAuction() {
       const me = state.players[0];
