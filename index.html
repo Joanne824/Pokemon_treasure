@@ -455,11 +455,15 @@
       fbRoomRef = fbDb.ref(`rooms/${code}`);
       fbListener = fbRoomRef.on('value', (snap) => {
         const data = snap.val();
-        if (!data) return;
+        if (!data) {
+          showToast('找不到房號 ' + code + ' 或房間已關閉');
+          return;
+        }
         isApplyingRemote = true;
         try {
           state.roomCode = code;
           state.inRoom = true;
+          state.maxPlayers = data.maxPlayers || state.maxPlayers || 4;
           const pMap = data.players || {};
           const list = Object.values(pMap).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
           const meIdx = list.findIndex(p => p.id === myPlayerId);
@@ -584,15 +588,37 @@
       state.roomCode = code;
       state.inRoom = true;
       if (fbDb) {
-        const pRef = fbDb.ref(`rooms/${code}/players/${myPlayerId}`);
-        pRef.set({
-          id: myPlayerId, name: humanName, avatar: '😎', money: START_MONEY,
-          isHuman: true, isHost: false, profits: [], clueSpent: 0, joinedAt: Date.now()
+        const roomRef = fbDb.ref(`rooms/${code}`);
+        roomRef.get().then((snap) => {
+          if (!snap.exists()) {
+            state.inRoom = false;
+            renderLobby();
+            showToast('找不到房號 ' + code);
+            return;
+          }
+          const roomData = snap.val();
+          const maxP = roomData.maxPlayers || 4;
+          const curCount = roomData.players ? Object.keys(roomData.players).length : 0;
+          if (curCount >= maxP) {
+            state.inRoom = false;
+            renderLobby();
+            showToast('房間已滿');
+            return;
+          }
+          state.maxPlayers = maxP;
+          fbDb.ref(`rooms/${code}/players/${myPlayerId}`).set({
+            id: myPlayerId, name: humanName, avatar: '😎', money: START_MONEY,
+            isHuman: true, isHost: false, profits: [], clueSpent: 0, joinedAt: Date.now()
+          });
+          subscribeRoom(code);
+        }).catch(() => {
+          showToast('Firebase 讀取失敗，請檢查規則與網路');
         });
-        subscribeRoom(code);
       } else {
-        state.players = buildRoomPlayers(humanName, 1);
+        state.inRoom = false;
         renderLobby();
+        showToast('尚未連線 Firebase，無法加入線上房間（請先點右上角 Firebase 設定）');
+        return;
       }
       showToast('已加入房間 ' + code);
     }
@@ -615,7 +641,8 @@
       }
       roomCard.style.display = 'flex';
       document.getElementById('roomCodeLabel').textContent = '房號：' + state.roomCode;
-      document.getElementById('lobbyCount').textContent = `人數：${state.players.length} / 4`;
+      const maxP = state.maxPlayers || Number(document.getElementById('inputMaxPlayers')?.value) || 4;
+      document.getElementById('lobbyCount').textContent = `人數：${state.players.length} / ${maxP}`;
       document.getElementById('lobbyPlayers').innerHTML = state.players.map(p => `
         <div class="player-chip"><div class="avatar">${p.avatar}</div><div><div style="font-weight:700">${p.name}</div><div style="font-size:12px;color:var(--muted)">${p.isHuman ? '你（房主）' : '朋友／AI 位'}</div></div></div>
       `).join('');
