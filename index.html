@@ -97,8 +97,16 @@
     .grid-board {
       position: relative; display: grid;
       grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(12, 1fr);
-      width: min(100%, calc(100dvh - 150px)); aspect-ratio: 1 / 1;
+      width: 100%; max-width: min(100%, calc(100dvh - 170px)); aspect-ratio: 1 / 1;
       background: #070d18; border: 2px solid #475569; border-radius: 6px; overflow: hidden;
+    }
+    @media (max-width: 1024px) {
+      html, body { height: auto; min-height: 100dvh; overflow-y: auto; }
+      .app { height: auto; min-height: 100dvh; }
+      .lobby, .auction-layout, .settlement-wrap { grid-template-columns: 1fr; }
+      .grid-board { width: min(100%, 82vw, 560px); max-width: 100%; }
+      .bid-card { grid-template-columns: 1fr; }
+      .me-box { flex-direction: row; justify-content: space-between; min-width: 0; }
     }
     .cell { border: 1px solid rgba(148, 163, 184, 0.14); position: relative; }
     .overlay-layer { position: absolute; inset: 0; pointer-events: none; }
@@ -169,7 +177,7 @@
       <div class="brand">
         <span>貨櫃情報拍賣</span>
         <span class="badge">12×12 完整 151・無時間限制</span>
-        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.1.2</span>
+        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.1.4</span>
       </div>
       <div class="header-actions">
         <span id="syncBadge" class="badge" style="background:rgba(148,163,184,0.16);color:#cbd5e1;border-color:#475569;">本機模式</span>
@@ -182,7 +190,7 @@
     <section id="screenLobby" class="screen active">
       <div class="lobby">
         <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.1.2</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.1.4</span></div>
           <div class="field"><label>輸入名稱</label><input id="inputName" value="玩家 A" maxlength="12" /></div>
           <div style="display:flex; gap:8px;"><button class="primary" style="flex:1" onclick="createRoom()">創建房間</button></div>
           <div class="field"><label>輸入房號</label><input id="inputRoomCode" placeholder="例如 8429" maxlength="6" /></div>
@@ -315,7 +323,7 @@
     const TOTAL_ROUNDS = 5;
     const START_MONEY = 5000000;
     const MIN_INCREMENT = 1000;
-    const APP_VERSION = "v1.1.2";
+    const APP_VERSION = "v1.1.4";
     const DEFAULT_FB_CONFIG = {
       apiKey: "AIzaSyACRnTWTgqqidQ6VhqvX5KCp8CY6u5_bvo",
       authDomain: "pokemon-treasure.firebaseapp.com",
@@ -795,6 +803,15 @@
     }
     function renderBaseGrid(boardEl) {
       boardEl.innerHTML = '';
+      const wrap = boardEl.parentElement;
+      if (wrap && window.innerWidth > 1024) {
+        const size = Math.max(240, Math.min(wrap.clientWidth - 16, wrap.clientHeight - 16));
+        boardEl.style.width = size + 'px';
+        boardEl.style.height = size + 'px';
+      } else {
+        boardEl.style.width = '100%';
+        boardEl.style.height = 'auto';
+      }
       for (let i = 0; i < GRID_SIZE * GRID_SIZE; i++) { const c = document.createElement('div'); c.className = 'cell'; boardEl.appendChild(c); }
       const layer = document.createElement('div'); layer.className = 'overlay-layer'; boardEl.appendChild(layer); return layer;
     }
@@ -1011,27 +1028,48 @@
       const totalValue = state.containerItems.reduce((s, it) => s + it.value, 0);
       const profit = winner ? (winner.money -= state.highestBid, totalValue - state.highestBid) : 0;
       state.players.forEach(p => p.profits.push(winner && p.id === winner.id ? profit : 0));
-      state.lastSettlement = { winner, totalValue, profit };
+      state.lastSettlement = { winner, totalValue, profit, winningBid: state.highestBid, items: state.containerItems };
       pushRoomState({ status: 'settlement', lastSettlement: state.lastSettlement });
       openSettlement();
       return true;
     }
 
+    function getSettlementItems() {
+      const s = state.lastSettlement;
+      if (s && Array.isArray(s.items) && s.items.length) return s.items;
+      return Array.isArray(state.containerItems) ? state.containerItems : [];
+    }
+
     function openSettlement() {
       showScreen('screenSettlement');
-      const { winner, totalValue, profit } = state.lastSettlement;
-      document.getElementById('winnerLabel').textContent = winner ? `歸屬：${winner.name}（得標 ${fmtMoney(state.highestBid)}）` : '歸屬：流標';
+      const s = state.lastSettlement || {};
+      const winner = s.winner || null;
+      const totalValue = typeof s.totalValue === 'number' ? s.totalValue : getSettlementItems().reduce((sum, it) => sum + (it.value || 0), 0);
+      const profit = typeof s.profit === 'number' ? s.profit : 0;
+      const bidShown = typeof s.winningBid === 'number' ? s.winningBid : state.highestBid;
+
+      document.getElementById('winnerLabel').textContent = winner ? `歸屬：${winner.name}（得標 ${fmtMoney(bidShown)}）` : '歸屬：流標';
       document.getElementById('sumValue').textContent = fmtMoney(totalValue);
       document.getElementById('sumProfit').textContent = fmtMoney(profit);
-      const layer = renderBaseGrid(document.getElementById('settlementBoard'));
-      const lootList = document.getElementById('lootList'); lootList.innerHTML = ''; state.revealedCount = 0;
+
+      const boardEl = document.getElementById('settlementBoard');
+      const layer = renderBaseGrid(boardEl);
+      const lootList = document.getElementById('lootList');
+      lootList.innerHTML = '';
+      state.revealedCount = 0;
+
+      const items = getSettlementItems();
       const revealNext = () => {
-        if (state.revealedCount >= state.containerItems.length) return;
-        const it = state.containerItems[state.revealedCount++];
+        if (state.revealedCount >= items.length) return;
+        const it = items[state.revealedCount++];
         const border = it.isDitto ? DITTO_COLOR : TIER_COLOR[it.poke.tier];
         const tag = it.isDitto ? `百變怪(扮${it.poke.name})` : (it.isShiny ? `★${it.poke.name}` : it.poke.name);
         appendBox(layer, it, border, it.isDitto ? 132 : it.poke.id, true);
-        const row = document.createElement('div'); row.className = 'loot-row'; row.style.borderColor = border; row.innerHTML = `<span>${tag}（${it.w}×${it.h}）</span><strong>${fmtMoney(it.value)}</strong>`; lootList.appendChild(row);
+        const row = document.createElement('div');
+        row.className = 'loot-row';
+        row.style.borderColor = border;
+        row.innerHTML = `<span>${tag}（${it.w}×${it.h}）</span><strong>${fmtMoney(it.value)}</strong>`;
+        lootList.appendChild(row);
         state.settlementTimer = setTimeout(revealNext, 75);
       };
       revealNext();
@@ -1041,8 +1079,9 @@
       clearTimeout(state.settlementTimer);
       const layer = document.getElementById('settlementBoard').querySelector('.overlay-layer');
       const lootList = document.getElementById('lootList');
-      while (state.revealedCount < state.containerItems.length) {
-        const it = state.containerItems[state.revealedCount++];
+      const items = getSettlementItems();
+      while (state.revealedCount < items.length) {
+        const it = items[state.revealedCount++];
         const border = it.isDitto ? DITTO_COLOR : TIER_COLOR[it.poke.tier];
         const tag = it.isDitto ? `百變怪(扮${it.poke.name})` : (it.isShiny ? `★${it.poke.name}` : it.poke.name);
         appendBox(layer, it, border, it.isDitto ? 132 : it.poke.id, false);
