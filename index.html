@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>貨櫃情報拍賣 — 12×12 完整 151（無時間限制）</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --tier-d: #e2e8f0;
+      --tier-c: #22c55e;
+      --tier-b: #3b82f6;
+      --tier-a: #a855f7;
+      --tier-s: #f97316;
+      --ditto: #ec4899;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100dvh; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif;
+    }
+    .app { height: 100dvh; display: flex; flex-direction: column; padding: 10px 14px; gap: 10px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 8px 14px; flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .badge {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .header-actions { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    button {
+      cursor: pointer; border: 1px solid var(--border); background: #273549; color: var(--text);
+      border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 600;
+      transition: transform 0.06s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+    button:hover:not(:disabled) { background: #334155; }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: #0284c7; border-color: #38bdf8; }
+    button.success { background: #15803d; border-color: #4ade80; }
+    button.danger { background: #991b1b; border-color: #f87171; }
+    button.active-tab { background: #0f172a; border-color: var(--accent); color: var(--accent); }
+
+    .screen { flex: 1; min-height: 0; display: none; }
+    .screen.active { display: flex; }
+
+    .lobby { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0;
+    }
+    .card h2 { margin: 0; font-size: 17px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; color: var(--muted); }
+    input {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 8px 12px; font-size: 14px;
+    }
+    .player-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; overflow-y: auto; }
+    .player-chip {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center;
+      font-size: 20px; border: 2px solid var(--accent); background: #1e293b; flex-shrink: 0;
+    }
+    .lobby-footer {
+      margin-top: auto; display: flex; justify-content: space-between; align-items: center;
+      padding-top: 10px; border-top: 1px solid var(--border);
+    }
+
+    .auction-layout {
+      width: 100%; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
+      gap: 12px; min-height: 0;
+    }
+    .grid-panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0;
+    }
+    .grid-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+    .round-title { font-size: 16px; font-weight: 800; }
+    .grid-stage-wrap {
+      flex: 1; min-height: 0; display: grid; place-items: center;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; position: relative;
+    }
+    .grid-board {
+      position: relative; display: grid;
+      grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(12, 1fr);
+      width: min(100%, calc(100dvh - 150px)); aspect-ratio: 1 / 1;
+      background: #070d18; border: 2px solid #475569; border-radius: 6px; overflow: hidden;
+    }
+    .cell { border: 1px solid rgba(148, 163, 184, 0.14); position: relative; }
+    .overlay-layer { position: absolute; inset: 0; pointer-events: none; }
+    .reveal-box {
+      position: absolute; display: flex; align-items: center; justify-content: center;
+      border-width: 2.5px; border-style: solid; border-radius: 5px;
+      background: rgba(15, 23, 42, 0.86); overflow: hidden; padding: 2px;
+    }
+    .reveal-box.pop { animation: popIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+    @keyframes popIn { from { opacity: 0; transform: scale(0.72); } to { opacity: 1; transform: scale(1); } }
+    .reveal-box img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.65)); }
+    .outline-only { background: rgba(56, 189, 248, 0.14); border-style: dashed; }
+
+    .right-panel { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .price-tabs-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0;
+    }
+    .price-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .price-val { font-size: 24px; font-weight: 900; color: #facc15; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .tab-content { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+    .clue-item, .dex-card {
+      background: var(--panel-2); border: 2px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .clue-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+    .clue-effect { font-size: 12px; color: var(--muted); }
+    .clue-detail { font-size: 12px; color: #e2e8f0; background: rgba(15, 23, 42, 0.75); border-radius: 6px; padding: 6px 8px; line-height: 1.45; }
+    .dex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .dex-card { align-items: center; text-align: center; padding: 6px; }
+    .dex-card img { width: 46px; height: 46px; object-fit: contain; }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+    select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+
+    .bid-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; flex-shrink: 0;
+    }
+    .quick-bids { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .quick-bids button { padding: 4px 8px; font-size: 12px; }
+    .bid-actions { display: flex; gap: 6px; }
+    .me-box { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 96px; }
+    .money { font-size: 14px; font-weight: 800; color: #4ade80; }
+
+    .settlement-wrap { width: 100%; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 12px; min-height: 0; }
+    .loot-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .loot-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--panel-2); border: 2px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: center; }
+    th { background: var(--panel-2); }
+    .toast {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      background: #0284c7; color: #fff; padding: 8px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <span>貨櫃情報拍賣</span>
+        <span class="badge">12×12 完整 151・無時間限制</span>
+      </div>
+      <div class="header-actions">
+        <span id="syncBadge" class="badge" style="background:rgba(148,163,184,0.16);color:#cbd5e1;border-color:#475569;">本機模式</span>
+        <span id="statusHint" style="color:var(--muted)">大廳模式</span>
+        <button onclick="openFirebaseModal()">Firebase 設定</button>
+        <button id="btnResetDemo" onclick="resetToLobby()">回大廳</button>
+      </div>
+    </header>
+
+    <section id="screenLobby" class="screen active">
+      <div class="lobby">
+        <div class="card">
+          <h2>加入或創建房間</h2>
+          <div class="field"><label>輸入名稱</label><input id="inputName" value="玩家 A" maxlength="12" /></div>
+          <div style="display:flex; gap:8px;"><button class="primary" style="flex:1" onclick="createRoom()">創建房間</button></div>
+          <div class="field"><label>輸入房號</label><input id="inputRoomCode" placeholder="例如 8429" maxlength="6" /></div>
+          <button onclick="joinRoom()">加入房間</button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div class="field">
+              <label>房間總人數（2 人以上可開）</label>
+              <input id="inputMaxPlayers" type="number" min="2" max="8" value="4" onchange="syncAiMax()" />
+            </div>
+            <div class="field">
+              <label>加入 AI 朋友數量（可選 0～上限-1）</label>
+              <input id="inputAiCount" type="number" min="0" max="3" value="1" />
+            </div>
+          </div>
+          <div style="font-size:12px; color:var(--muted); line-height:1.5;">
+            公開房間模式：其餘空位可由其他玩家輸入房號線上加入；Firebase RTDB 交易同步（延遲通常 &lt; 1 秒）。
+          </div>
+          <div id="publicRoomsBox" style="font-size:12px; color:var(--muted); border-top:1px solid var(--border); padding-top:8px;">
+            公開房間列表：尚未連線 Firebase（可先用本機模式或貼入設定啟用即時多人）
+          </div>
+        </div>
+        <div id="lobbyRoomCard" class="card" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2 id="roomCodeLabel">房號：----</h2>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:12px; color:var(--muted)">無計時器・手動推進</span>
+              <button class="danger" onclick="leaveRoom()">離開房間</button>
+            </div>
+          </div>
+          <div id="lobbyPlayers" class="player-list"></div>
+          <div class="lobby-footer">
+            <span id="lobbyCount">人數：4 / 4</span>
+            <button class="success" onclick="startGame()">開始遊戲</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenAuction" class="screen">
+      <div class="auction-layout">
+        <div class="grid-panel">
+          <div class="grid-top">
+            <div class="round-title" id="roundLabel">第一輪</div>
+            <div id="auctionMeta" style="font-size:12px; color:var(--muted)">未放棄：4 人｜最高價：無</div>
+          </div>
+          <div class="grid-stage-wrap"><div id="auctionBoard" class="grid-board"></div></div>
+        </div>
+
+        <div class="right-panel">
+          <div class="price-tabs-card">
+            <div class="price-row">
+              <span style="font-size:13px; color:var(--muted)">價格</span>
+              <span class="price-val" id="currentPrice">$0</span>
+            </div>
+            <div class="tabs">
+              <button id="tabDex" class="active-tab" onclick="switchTab('dex')">圖鑑</button>
+              <button id="tabClues" onclick="switchTab('clues')">已知線索</button>
+              <button id="tabShop" onclick="switchTab('shop')">商店</button>
+            </div>
+            <div id="tabBody" class="tab-content"></div>
+          </div>
+
+          <div class="bid-card">
+            <div>
+              <div class="quick-bids">
+                <button onclick="addBid(1000)">+1k</button>
+                <button onclick="addBid(10000)">+10k</button>
+                <button onclick="addBid(50000)">+50k</button>
+                <button onclick="addBid(100000)">+100k</button>
+                <button onclick="aiStepBid()">AI 模擬出價</button>
+              </div>
+              <div class="bid-actions">
+                <input id="bidInput" type="number" step="1000" style="width:130px;" />
+                <button id="btnBid" class="primary" onclick="submitBid()">確認出價</button>
+                <button id="btnFold" class="danger" onclick="foldAuction()">放棄</button>
+              </div>
+            </div>
+            <div class="me-box">
+              <div id="myAvatar" class="avatar">😎</div>
+              <div id="myName" style="font-size:12px; font-weight:700;">玩家 A</div>
+              <div id="myMoney" class="money">$5,000,000</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenSettlement" class="screen">
+      <div class="settlement-wrap">
+        <div class="grid-panel">
+          <div class="grid-top">
+            <div class="round-title">拍賣結算</div>
+            <div style="display:flex; gap:8px;">
+              <button onclick="revealAllSettlement()">一鍵全開</button>
+              <button class="primary" onclick="nextRoundOrFinal()">確認並進入下一輪</button>
+            </div>
+          </div>
+          <div class="grid-stage-wrap"><div id="settlementBoard" class="grid-board"></div></div>
+        </div>
+        <div class="card">
+          <div id="winnerLabel" style="font-size:16px; font-weight:800;">歸屬：流標</div>
+          <div id="lootList" class="loot-list"></div>
+          <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:4px; font-size:14px;">
+            <div>總價值：<strong id="sumValue">$0</strong></div>
+            <div>淨利：<strong id="sumProfit">$0</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenFinal" class="screen">
+      <div class="card" style="width:100%;">
+        <h2>最終結算</h2>
+        <div style="overflow:auto;"><table id="finalTable"></table></div>
+        <div class="lobby-footer">
+          <div style="display:flex; gap:8px;">
+            <button class="primary" onclick="startGame()">回到房間</button>
+            <button onclick="resetToLobby()">回到主頁</button>
+          </div>
+          <div id="finalWinner" style="font-size:18px; font-weight:900; color:#facc15;">最終贏家：---</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const GRID_SIZE = 12;
+    const TOTAL_ROUNDS = 5;
+    const START_MONEY = 5000000;
+    const MIN_INCREMENT = 1000;
+    const POKEDEX = [{"id": "001", "name": "妙蛙種子", "type": "草+毒", "height_m": 0.7, "tier": "D", "size": "1x1", "normal_price": 750, "shiny_price": 2200, "shiny_mult": 3, "primary_type": "草", "secondary_type": "毒"}, {"id": "002", "name": "妙蛙草", "type": "草+毒", "height_m": 1.0, "tier": "C", "size": "1x1", "normal_price": 5700, "shiny_price": 28500, "shiny_mult": 5, "primary_type": "草", "secondary_type": "毒"}, {"id": "003", "name": "妙蛙花", "type": "草+毒", "height_m": 2.0, "tier": "A", "size": "2x2", "normal_price": 16000, "shiny_price": 48000, "shiny_mult": 3, "primary_type": "草", "secondary_type": "毒"}, {"id": "004", "name": "小火龍", "type": "火", "height_m": 0.6, "tier": "D", "size": "1x1", "normal_price": 600, "shiny_price": 1800, "shiny_mult": 3, "primary_type": "火", "secondary_type": ""}, {"id": "005", "name": "火恐龍", "type": "火", "height_m": 1.1, "tier": "C", "size": "1x1", "normal_price": 1300, "shiny_price": 6500, "shiny_mult": 5, "primary_type": "火", "secondary_type": ""}, {"id": "006", "name": "噴火龍", "type": "火+飛行", "height_m": 1.7, "tier": "A", "size": "1x2", "normal_price": 28000, "shiny_price": 84000, "shiny_mult": 3, "primary_type": "火", "secondary_type": "飛行"}, {"id": "007", "name": "傑尼龜", "type": "水", "height_m": 0.5, "tier": "D", "size": "1x1", "normal_price": 950, "shiny_price": 9500, "shiny_mult": 10, "primary_type": "水", "secondary_type": ""}, {"id": "008", "name": "卡咪龜", "type": "水", "height_m": 1.0, "tier": "C", "size": "1x2", "normal_price": 3100, "shiny_price": 25000, "shiny_mult": 8, "primary_type": "水", "secondary_type": ""}, {"id": "009", "name": "水箭龜", "type": "水", "height_m": 1.6, "tier": "A", "size": "1x2", "normal_price": 43000, "shiny_price": 129000, "shiny_mult": 3, "primary_type": "水", "secondary_type": ""}, {"id": "010", "name": "綠毛蟲", "type": "蟲", "height_m": 0.3, "tier": "D", "size": "1x1", "normal_price": 900, "shiny_price": 5400, "shiny_mult": 6, "primary_type": "蟲", "secondary_type": ""}, {"id": "011", "name": "鐵甲蛹", "type": "蟲", "height_m": 0.7, "tier": "D", "size": "1x1", "normal_price": 200, "shiny_price": 1000, "shiny_mult": 5, "primary_type": "蟲", "secondary_type": ""}, {"id": "012", "name": "巴大蝶", "type": "蟲+飛行", "height_m": 1.1, "tier": "C", "size": "1x1", "normal_price": 8400, "shiny_price": 50500, "shiny_mult": 6, "primary_type": "蟲", "secondary_type": "飛行"}, {"id": "013", "name": "獨角蟲", "type": "蟲+毒", "height_m": 0.3, "tier": "D", "size": "1x1", "normal_price": 25, "shiny_price": 120, "shiny_mult": 3, "primary_type": "蟲", "secondary_type": "毒"}, {"id": "014", "name": "鐵殼蛹", "type": "蟲+毒", "height_m": 0.6, "tier": "D", "size": "1x1", "normal_price": 250, "shiny_price": 1500, "shiny_mult": 6, "primary_type": "蟲", "secondary_type": "毒"}, {"id": "015", "name": "大針蜂", "type": "蟲+毒", "height_m": 1.0, "tier": "C", "size": "1x2", "normal_price": 4500, "shiny_price": 13500, "shiny_mult": 3, "primary_type": "蟲", "secondary_type": "毒"}, {"id": "016", "name": "波波", "type": "一般+飛行", "height_m": 0.3, "tier": "D", "size": "1x1", "normal_price": 500, "shiny_price": 4000, "shiny_mult": 8, "primary_type": "一般", "secondary_type": "飛行"}, {"id": "017", "name": "比比鳥", "type": "一般+飛行", "height_m": 1.1, "tier": "D", "size": "1x2", "normal_price": 100, "shiny_price": 600, "shiny_mult": 6, "primary_type": "一般", "secondary_type": "飛行"}, {"id": "018", "name": "大比鳥", "type": "一般+飛行", "height_m": 1.5, "tier": "C", "size": "1x2", "normal_price": 4200, "shiny_price": 12500, "shiny_mult": 3, "primary_type": "一般", "secondary_type": "飛行"}, {"id": "019", "name": "小拉達", "type": "一般", "height_m": 0.3, "tier": "D", "size": "1x1", "normal_price": 800, "shiny_price": 4800, "shiny_mult": 6, "primary_type": "一般", "secondary_type": ""}, {"id": "020", "name": "拉達", "type": "一般", "height_m": 0.7, "tier": "C", "size": "1x1", "normal_price": 8800, "shiny_price": 44000, "shiny_mult": 5, "primary_type": "一般", "secondary_type": ""}, {"id": "021", "name": "烈雀", "type": "一般+飛行", "height_m": 0.3, "tier": "D", "size": "1x1", "normal_price": 1600, "shiny_price": 13000, "shiny_mult": 8, "primary_type": "一般", "secondary_type": "飛行"}, {"id": "022", "name": "大嘴雀", "type": "一般+飛行", "height_m": 1.2, "tier": "C", "size": "1x1", "normal_price": 2400, "shiny_price": 14500, "shiny_mult": 6, "primary_type": "一般", "secondary_type": "飛行"}, {"id": "023", "name": "阿柏蛇", "type": "毒", "height_m": 2.0, "tier": "D", "size": "2x3", "normal_price": 250, "shiny_price": 1200, "shiny_mult": 5, "primary_type": "毒", "secondary_type": ""}, {"id": "024", "name": "阿柏怪", "type": "毒", "height_m": 3.5, "tier": "C", "size": "2x2", "normal_price": 5300, "shiny_price": 16000, "shiny_mult": 3, "primary_type": "毒", "secondary_type": ""}, {"id": "025", "name": "皮卡丘", "type": "電", "height_m": 0.4, "tier": "C", "size": "1x1", "normal_price": 3900, "shiny_price": 19500, "shiny_mult": 5, "primary_type": "電", "secondary_type": ""}, {"id": "026", "name": "雷丘", "type": "電", "height_m": 0.8, "tier": "B", "size": "1x1", "normal_price": 5800, "shiny_price": 46500, "shiny_mult": 8, "primary_type": "電", "secondary_type": ""}, {"id": "027", "name": "穿山鼠", "type": "地面", "height_m": 0.6, "tier": "D", "size": "1x1", "normal_price": 200, "shiny_price": 2000, "shiny_mult": 10, "primary_type": "地面", "secondary_type": ""}, {"id": "028", "name": "穿山王", "type": "地面", "height_m": 1.0, "tier": "C", "size": "1x1", "normal_price": 2100, "shiny_price": 12500, "shiny_mult": 6, "primary_type": "地面", "secondary_type": ""}, {"id": "029", "name": "尼多蘭", "type": "毒", "height_m": 0.4, "tier": "D", "size": "1x1", "normal_price": 150, "shiny_price": 450, "shiny_mult": 3, "primary_type": "毒", "secondary_type": ""}, {"id": "030", "name": "尼多娜", "type": "毒", "height_m": 0.8, "tier": "D", "size": "1x1", "normal_price": 1300, "shiny_price": 10500, "shiny_mult": 8, "primary_type": "毒", "secondary_type": ""}, {"id": "031", "name": "尼多后", "type": "毒+地面", "height_m": 1.3, "tier": "B", "size": "1x2", "normal_price": 7000, "shiny_price": 35000, "shiny_mult": 5, "primary_type": "毒", "secondary_type": "地面"}, {"id": "032", "name": "尼多朗", "type": "毒", "height_m": 0.5, "tier": "D", "size": "1x1", "normal_price": 150, "shiny_price": 1200, "shiny_mult": 8, "primary_type": "毒", "secondary_type": ""}, {"id": "033", "name": "尼多力諾", "type": "毒", "height_m": 0.9, "tier": "D", "size": "1x1", "normal_price": 300, "shiny_price": 2400, "shiny_mult": 8, "primary_type": "毒", "secondary_type": ""}, {"id": "034", "name": "尼多王", "type": "毒+地面", "height_m": 1.4, "tier": "B", "size": "2x2", "normal_price": 6900, "shiny_price": 34500, "shiny_mult": 5, "primary_type": "毒", "secondary_type": "地面"}, {"id": "035", "name": "皮皮", "type": "妖精", "height_m": 0.6, "tier": "D", "size": "1x1", "normal_price": 1100, "shiny_price": 8800, "shiny_mult": 8, "primary_type": "妖精", "secondary_type": ""}, {"id": "036", "name": "皮可西", "type": "妖精", "height_m": 1.3, "tier": "B", "size": "1x2", "normal_price": 19000, "shiny_price": 152000, "shiny_mult": 8, "primary_type": "妖精", "secondary_type": ""}, {"id": "037", "name": "六尾", "type": "火", "height_m": 0.6, "tier": "D", "size": "1x1", "normal_price": 150, "shiny_price": 750, "shiny_mult": 5, "primary_type": "火", "secondary_type": ""}, {"id": "038", "name": "九尾", "type": "火", "height_m": 1.1, "tier": "B", "size": "1x1", "normal_price": 10500, "shiny_price": 31500, "shiny_mult": 3, "primary_type": "火", "secondary_type": ""}, {"id": "039", "name": "胖丁", "type": "一般+妖精", "height_m": 0.5, "tier": "D", "size": "1x1", "normal_price": 1600, "shiny_price": 8000, "shiny_mult": 5, "primary_type": "一般", "secondary_type": "妖精"}, {"id": "040", "name": "胖可丁", "type": "一般+妖精", "height_m": 1.0, "tier": "C", "size": "1x1", "normal_price": 4700, "shiny_price": 37500, "shiny_mult": 8, "primary_type": "一般", "secondary_type": "妖精"}, {"id": "041", "name": "超音蝠", "type": "毒+飛行", "height_m": 0.8, "tier": "D", "size": "1x1", "normal_price": 300, "shiny_price": 3000, "shiny_mult": 10, "primary_type": "毒", "secondary_type": "飛行"}, {"id": "042", "name": "大嘴蝠", "type": "毒+飛行", "height_m": 1.6, "tier": "C", "size": "2x2", "normal_price": 8900, "shiny_price": 89000, "shiny_mult": 10, "primary_type": "毒", "secondary_type": "飛行"}, {"id": "043", "name": "走路草", "type": "草+毒", "height_m": 0.5, "tier": "D", "size": "1x1", "normal_price": 2300, "shiny_price": 6900, "shiny_mult": 3, "primary_type": "草", "secondary_type": "毒"}, {"id": "044", "name": "臭臭花", "type": "草+毒", "height_m": 0.8, "tier": "D", "size": "1x1", "normal_price": 850, "shiny_price": 2600, "shiny_mult": 3, "primary_type": "草", "secondary_type": "毒"}, {"id": "045", "name": "霸王花", "type": "草+毒", "height_m": 1.2, "tier": "B", "size": "1x2", "normal_price": 13500, "shiny_price": 135000, "shiny_mult": 10, "primary_type": "草", "secondary_type": "毒"}, {"id": "046", "name": "派拉斯", "type": "蟲+草", "height_m": 0.3, "tier": "D", "size": "1x1", "normal_price": 1100, "shiny_price": 6600, "shiny_mult": 6, "primary_type": "蟲", "secondary_type": "草"}, {"id": "047", "name": "派拉斯特", "type": "蟲+草", "height_m": 1.0, "tier": "C", "size": "1x1", "normal_price": 1600, "shiny_price": 13000, "shiny_mult": 8, "primary_type": "蟲", "secondary_type": "草"}, {"id": "048", "name": "毛球", "type": "蟲+毒", "height_m": 1.0, "tier": "D", "size": "1x1", "normal_price": 350, "shiny_price": 2100, "shiny_mult": 6, "primary_type": "蟲", "secondary_type": "毒"}, {"id": "049", "name": "摩魯蛾", "type": "蟲+毒", "height_m": 1.5, "tier": "C", "size": "2x2", "normal_price": 3700, "shiny_price": 11000, "shiny_mult": 3, "primary_type": "蟲", "secondary_type": "毒"}, {"id": "050", "name": "地鼠", "type": "地面", "height_m": 0.2, "tier": "D", "size": "1x1", "normal_price": 1500, "shiny_price": 15000, "shiny_mult": 10, "primary_type": "地面", "secondary_type": ""}, {"id": "051", "name": "三地鼠", "type": "地面", "height_m": 0.7, "tier": "C", "size": "1x1", "normal_price": 4500, "shiny_price": 22500, "shiny_mult": 5, "primary_type": "地面", "secondary_type": ""}, {"id": "052", "name": "喵喵", "type": "一般", "height_m": 0.4, "tier": "D", "size": "1x1", "normal_price": 250, "shiny_price": 1200, "shiny_mult": 5, "primary_type": "一般", "secondary_type": ""}, {"id": "053", "name": "貓老大", "type": "一般", "height_m": 1.0, "tier": "C", "size": "1x1", "normal_price": 4000, "shiny_price": 40000, "shiny_mult": 10, "primary_type": "一般", "secondary_type": ""}, {"id": "054", "name": "可達鴨", "type": "水", "height_m": 0.8, "tier": "D", "size": "1x1", "normal_price": 650, "shiny_price": 5200, "shiny_mult": 8, "primary_type": "水", "secondary_type": ""}, {"id": "055", "name": "哥達鴨", "type": "水", "height_m": 1.7, "tier": "B", "size": "2x2", "normal_price": 4200, "shiny_price": 25000, "shiny_mult": 6, "primary_type": "水", "secondary_type": ""}, {"id": "056", "name": "猴怪", "type": "格鬥", "height_m": 0.5, "tier": "D", "size": "1x1", "normal_price": 150, "shiny_price": 750, "shiny_mult": 5, "primary_type": "格鬥", "secondary_type": ""}, {"id": "057", "name": "火爆猴", "type": "格鬥", "height_m": 1.0, "tier": "C", "size": "1x1", "normal_price": 7300, "shiny_price": 22000, "shiny_mult": 3, "primary_type": "格鬥", "secondary_type": ""}, {"id": "058", "name": "卡蒂狗", "type": "火", "height_m": 0.7, "tier": "D", "size": "1x1", "normal_price": 1000, "shiny_price": 3000, "shiny_mult": 3, "primary_type": "火", "secondary_type": ""}, {"id": "059", "name": "風速狗", "type": "火", "height_m": 1.9, "tier": "A", "size": "1x2", "normal_price": 53500, "shiny_price": 535000, "shiny_mult": 10, "primary_type": "火", "secondary_type": ""}, {"id": "060", "name": "蚊香蝌蚪", "type": "水", "height_m": 0.6, "tier": "D", "size": "1x1", "normal_price": 100, "shiny_price": 800, "shiny_mult": 8, "primary_type": "水", "secondary_type": ""}, {"id": "061", "name": "蚊香君", "type": "水", "height_m": 1.0, "tier": "D", "size": "1x2", "normal_price": 2100, "shiny_price": 10500, "shiny_mult": 5, "primary_type": "水", "secondary_type": ""}, {"id": "062", "name": "蚊香泳士", "type": "水+格鬥", "height_m": 1.3, "tier": "B", "size": "1x2", "normal_price": 11000, "shiny_price": 110000, "shiny_mult": 10, "primary_type": "水", "secondary_type": "格鬥"}, {"id": "063", "name": "凱西", "type": "超能力", "height_m": 0.9, "tier": "D", "size": "1x1", "normal_price": 2200, "shiny_price": 22000, "shiny_mult": 10, "primary_type": "超能力", "secondary_type": ""}, {"id": "064", "name": "勇基拉", "type": "超能力", "height_m": 1.3, "tier": "C", "size": "1x2", "normal_price": 5400, "shiny_price": 43000, "shiny_mult": 8, "primary_type": "超能力", "secondary_type": ""}, {"id": "065", "name": "胡地", "type": "超能力", "height_m": 1.5, "tier": "A", "size": "2x2", "normal_price": 25500, "shiny_price": 255000, "shiny_mult": 10, "primary_type": "超能力", "secondary_type": ""}, {"id": "066", "name": "腕力", "type": "格鬥", "height_m": 0.8, "tier": "D", "size": "1x1", "normal_price": 100, "shiny_price": 500, "shiny_mult": 5, "primary_type": "格鬥", "secondary_type": ""}, {"id": "067", "name": "豪力", "type": "格鬥", "height_m": 1.5, "tier": "C", "size": "1x2", "normal_price": 1500, "shiny_price": 4500, "shiny_mult": 3, "primary_type": "格鬥", "secondary_type": ""}, {"id": "068", "name": "怪力", "type": "格鬥", "height_m": 1.6, "tier": "A", "size": "1x2", "normal_price": 31500, "shiny_price": 94500, "shiny_mult": 3, "primary_type": "格鬥", "secondary_type": ""}, {"id": "069", "name": "喇叭芽", "type": "草+毒", "height_m": 0.7, "tier": "D", "size": "1x1", "normal_price": 900, "shiny_price": 2700, "shiny_mult": 3, "primary_type": "草", "secondary_type": "毒"}, {"id": "070", "name": "口呆花", "type": "草+毒", "height_m": 1.0, "tier": "D", "size": "1x2", "normal_price": 150, "shiny_price": 450, "shiny_mult": 3, "primary_type": "草", "secondary_type": "毒"}, {"id": "071", "name": "大食花", "type": "草+毒", "height_m": 1.7, "tier": "B", "size": "2x2", "normal_price": 4800, "shiny_price": 24000, "shiny_mult": 5, "primary_type": "草", "secondary_type": "毒"}, {"id": "072", "name": "瑪瑙水母", "type": "水+毒", "height_m": 0.9, "tier": "D", "size": "1x1", "normal_price": 800, "shiny_price": 4000, "shiny_mult": 5, "primary_type": "水", "secondary_type": "毒"}, {"id": "073", "name": "毒刺水母", "type": "水+毒", "height_m": 1.6, "tier": "B", "size": "2x2", "normal_price": 14500, "shiny_price": 145000, "shiny_mult": 10, "primary_type": "水", "secondary_type": "毒"}, {"id": "074", "name": "小拳石", "type": "岩石+地面", "height_m": 0.4, "tier": "D", "size": "1x1", "normal_price": 150, "shiny_price": 1200, "shiny_mult": 8, "primary_type": "岩石", "secondary_type": "地面"}, {"id": "075", "name": "隆隆石", "type": "岩石+地面", "height_m": 1.0, "tier": "D", "size": "1x1", "normal_price": 1300, "shiny_price": 6500, "shiny_mult": 5, "primary_type": "岩石", "secondary_type": "地面"}, {"id": "076", "name": "隆隆岩", "type": "岩石+地面", "height_m": 1.4, "tier": "B", "size": "2x2", "normal_price": 5100, "shiny_price": 41000, "shiny_mult": 8, "primary_type": "岩石", "secondary_type": "地面"}, {"id": "077", "name": "小火馬", "type": "火", "height_m": 1.0, "tier": "D", "size": "1x1", "normal_price": 350, "shiny_price": 2800, "shiny_mult": 8, "primary_type": "火", "secondary_type": ""}, {"id": "078", "name": "烈焰馬", "type": "火", "height_m": 1.7, "tier": "C", "size": "1x2", "normal_price": 5100, "shiny_price": 15500, "shiny_mult": 3, "primary_type": "火", "secondary_type": ""}, {"id": "079", "name": "呆呆獸", "type": "水+超能力", "height_m": 1.2, "tier": "D", "size": "1x1", "normal_price": 300, "shiny_price": 1800, "shiny_mult": 6, "primary_type": "水", "secondary_type": "超能力"}, {"id": "080", "name": "呆殼獸", "type": "水+超能力", "height_m": 1.6, "tier": "B", "size": "2x2", "normal_price": 6700, "shiny_price": 33500, "shiny_mult": 5, "primary_type": "水", "secondary_type": "超能力"}, {"id": "081", "name": "小磁怪", "type": "電+鋼", "height_m": 0.3, "tier": "D", "size": "1x1", "normal_price": 100, "shiny_price": 500, "shiny_mult": 5, "primary_type": "電", "secondary_type": "鋼"}, {"id": "082", "name": "三合一磁練", "type": "電+鋼", "height_m": 1.0, "tier": "C", "size": "1x1", "normal_price": 2400, "shiny_price": 12000, "shiny_mult": 5, "primary_type": "電", "secondary_type": "鋼"}, {"id": "083", "name": "大蔥鴨", "type": "一般+飛行", "height_m": 0.8, "tier": "D", "size": "1x1", "normal_price": 350, "shiny_price": 3500, "shiny_mult": 10, "primary_type": "一般", "secondary_type": "飛行"}, {"id": "084", "name": "嘟嘟", "type": "一般+飛行", "height_m": 1.4, "tier": "D", "size": "1x2", "normal_price": 100, "shiny_price": 1000, "shiny_mult": 10, "primary_type": "一般", "secondary_type": "飛行"}, {"id": "085", "name": "嘟嘟利", "type": "一般+飛行", "height_m": 1.8, "tier": "C", "size": "1x2", "normal_price": 8500, "shiny_price": 42500, "shiny_mult": 5, "primary_type": "一般", "secondary_type": "飛行"}, {"id": "086", "name": "小海獅", "type": "水", "height_m": 1.1, "tier": "D", "size": "1x1", "normal_price": 300, "shiny_price": 2400, "shiny_mult": 8, "primary_type": "水", "secondary_type": ""}, {"id": "087", "name": "白海獅", "type": "水+冰", "height_m": 1.7, "tier": "B", "size": "1x2", "normal_price": 18000, "shiny_price": 54000, "shiny_mult": 3, "primary_type": "水", "secondary_type": "冰"}, {"id": "088", "name": "臭泥", "type": "毒", "height_m": 1.2, "tier": "D", "size": "1x2", "normal_price": 300, "shiny_price": 2400, "shiny_mult": 8, "primary_type": "毒", "secondary_type": ""}, {"id": "089", "name": "臭臭泥", "type": "毒", "height_m": 1.2, "tier": "B", "size": "1x2", "normal_price": 20000, "shiny_price": 160000, "shiny_mult": 8, "primary_type": "毒", "secondary_type": ""}, {"id": "090", "name": "大舌貝", "type": "水", "height_m": 0.3, "tier": "D", "size": "1x1", "normal_price": 350, "shiny_price": 3500, "shiny_mult": 10, "primary_type": "水", "secondary_type": ""}, {"id": "091", "name": "刺甲貝", "type": "水+冰", "height_m": 1.5, "tier": "B", "size": "1x2", "normal_price": 13500, "shiny_price": 108000, "shiny_mult": 8, "primary_type": "水", "secondary_type": "冰"}, {"id": "092", "name": "鬼斯", "type": "幽靈+毒", "height_m": 1.3, "tier": "D", "size": "1x1", "normal_price": 150, "shiny_price": 750, "shiny_mult": 5, "primary_type": "幽靈", "secondary_type": "毒"}, {"id": "093", "name": "鬼斯通", "type": "幽靈+毒", "height_m": 1.6, "tier": "C", "size": "1x2", "normal_price": 4300, "shiny_price": 43000, "shiny_mult": 10, "primary_type": "幽靈", "secondary_type": "毒"}, {"id": "094", "name": "耿鬼", "type": "幽靈+毒", "height_m": 1.5, "tier": "A", "size": "1x2", "normal_price": 39500, "shiny_price": 118500, "shiny_mult": 3, "primary_type": "幽靈", "secondary_type": "毒"}, {"id": "095", "name": "大岩蛇", "type": "岩石+地面", "height_m": 8.8, "tier": "C", "size": "2x3", "normal_price": 4300, "shiny_price": 43000, "shiny_mult": 10, "primary_type": "岩石", "secondary_type": "地面"}, {"id": "096", "name": "素利拍", "type": "超能力", "height_m": 1.0, "tier": "D", "size": "1x1", "normal_price": 50, "shiny_price": 500, "shiny_mult": 10, "primary_type": "超能力", "secondary_type": ""}, {"id": "097", "name": "引夢貘人", "type": "超能力", "height_m": 1.6, "tier": "B", "size": "1x2", "normal_price": 17500, "shiny_price": 52500, "shiny_mult": 3, "primary_type": "超能力", "secondary_type": ""}, {"id": "098", "name": "大鉗蟹", "type": "水", "height_m": 0.4, "tier": "D", "size": "1x1", "normal_price": 800, "shiny_price": 4000, "shiny_mult": 5, "primary_type": "水", "secondary_type": ""}, {"id": "099", "name": "巨鉗蟹", "type": "水", "height_m": 1.3, "tier": "C", "size": "1x1", "normal_price": 3000, "shiny_price": 30000, "shiny_mult": 10, "primary_type": "水", "secondary_type": ""}, {"id": "100", "name": "霹靂電球", "type": "電", "height_m": 0.5, "tier": "D", "size": "1x1", "normal_price": 600, "shiny_price": 1800, "shiny_mult": 3, "primary_type": "電", "secondary_type": ""}, {"id": "101", "name": "頑皮雷彈", "type": "電", "height_m": 1.2, "tier": "C", "size": "1x2", "normal_price": 4600, "shiny_price": 37000, "shiny_mult": 8, "primary_type": "電", "secondary_type": ""}, {"id": "102", "name": "蛋蛋", "type": "草+超能力", "height_m": 0.4, "tier": "D", "size": "1x1", "normal_price": 2000, "shiny_price": 10000, "shiny_mult": 5, "primary_type": "草", "secondary_type": "超能力"}, {"id": "103", "name": "椰蛋樹", "type": "草+超能力", "height_m": 2.0, "tier": "A", "size": "2x2", "normal_price": 35500, "shiny_price": 213000, "shiny_mult": 6, "primary_type": "草", "secondary_type": "超能力"}, {"id": "104", "name": "卡拉卡拉", "type": "地面", "height_m": 0.4, "tier": "D", "size": "1x1", "normal_price": 200, "shiny_price": 1000, "shiny_mult": 5, "primary_type": "地面", "secondary_type": ""}, {"id": "105", "name": "嘎啦嘎啦", "type": "地面", "height_m": 1.0, "tier": "C", "size": "1x2", "normal_price": 5000, "shiny_price": 30000, "shiny_mult": 6, "primary_type": "地面", "secondary_type": ""}, {"id": "106", "name": "飛腿郎", "type": "格鬥", "height_m": 1.5, "tier": "B", "size": "1x2", "normal_price": 7600, "shiny_price": 23000, "shiny_mult": 3, "primary_type": "格鬥", "secondary_type": ""}, {"id": "107", "name": "快拳郎", "type": "格鬥", "height_m": 1.4, "tier": "B", "size": "1x2", "normal_price": 9600, "shiny_price": 96000, "shiny_mult": 10, "primary_type": "格鬥", "secondary_type": ""}, {"id": "108", "name": "大舌頭", "type": "一般", "height_m": 1.2, "tier": "D", "size": "1x2", "normal_price": 100, "shiny_price": 500, "shiny_mult": 5, "primary_type": "一般", "secondary_type": ""}, {"id": "109", "name": "瓦斯彈", "type": "毒", "height_m": 0.6, "tier": "D", "size": "1x1", "normal_price": 100, "shiny_price": 600, "shiny_mult": 6, "primary_type": "毒", "secondary_type": ""}, {"id": "110", "name": "雙彈瓦斯", "type": "毒", "height_m": 1.2, "tier": "B", "size": "1x2", "normal_price": 18500, "shiny_price": 92500, "shiny_mult": 5, "primary_type": "毒", "secondary_type": ""}, {"id": "111", "name": "獨角犀牛", "type": "地面+岩石", "height_m": 1.0, "tier": "D", "size": "1x2", "normal_price": 200, "shiny_price": 1600, "shiny_mult": 8, "primary_type": "地面", "secondary_type": "岩石"}, {"id": "112", "name": "鑽角犀獸", "type": "地面+岩石", "height_m": 1.9, "tier": "A", "size": "1x2", "normal_price": 32500, "shiny_price": 325000, "shiny_mult": 10, "primary_type": "地面", "secondary_type": "岩石"}, {"id": "113", "name": "吉利蛋", "type": "一般", "height_m": 1.1, "tier": "B", "size": "1x2", "normal_price": 13500, "shiny_price": 135000, "shiny_mult": 10, "primary_type": "一般", "secondary_type": ""}, {"id": "114", "name": "蔓藤怪", "type": "草", "height_m": 1.0, "tier": "C", "size": "1x1", "normal_price": 8000, "shiny_price": 24000, "shiny_mult": 3, "primary_type": "草", "secondary_type": ""}, {"id": "115", "name": "袋獸", "type": "一般", "height_m": 2.2, "tier": "B", "size": "2x2", "normal_price": 6900, "shiny_price": 20500, "shiny_mult": 3, "primary_type": "一般", "secondary_type": ""}, {"id": "116", "name": "墨海馬", "type": "水", "height_m": 0.4, "tier": "D", "size": "1x1", "normal_price": 200, "shiny_price": 2000, "shiny_mult": 10, "primary_type": "水", "secondary_type": ""}, {"id": "117", "name": "海刺龍", "type": "水", "height_m": 1.2, "tier": "C", "size": "1x1", "normal_price": 2100, "shiny_price": 12500, "shiny_mult": 6, "primary_type": "水", "secondary_type": ""}, {"id": "118", "name": "角金魚", "type": "水", "height_m": 0.6, "tier": "D", "size": "1x1", "normal_price": 850, "shiny_price": 5100, "shiny_mult": 6, "primary_type": "水", "secondary_type": ""}, {"id": "119", "name": "金魚王", "type": "水", "height_m": 1.3, "tier": "C", "size": "1x1", "normal_price": 3700, "shiny_price": 22000, "shiny_mult": 6, "primary_type": "水", "secondary_type": ""}, {"id": "120", "name": "海星星", "type": "水", "height_m": 0.8, "tier": "D", "size": "1x1", "normal_price": 100, "shiny_price": 800, "shiny_mult": 8, "primary_type": "水", "secondary_type": ""}, {"id": "121", "name": "寶石海星", "type": "水+超能力", "height_m": 1.1, "tier": "B", "size": "1x1", "normal_price": 17000, "shiny_price": 51000, "shiny_mult": 3, "primary_type": "水", "secondary_type": "超能力"}, {"id": "122", "name": "魔牆人偶", "type": "超能力+妖精", "height_m": 1.3, "tier": "B", "size": "1x2", "normal_price": 7800, "shiny_price": 39000, "shiny_mult": 5, "primary_type": "超能力", "secondary_type": "妖精"}, {"id": "123", "name": "飛天螳螂", "type": "蟲+飛行", "height_m": 1.5, "tier": "B", "size": "2x2", "normal_price": 5700, "shiny_price": 45500, "shiny_mult": 8, "primary_type": "蟲", "secondary_type": "飛行"}, {"id": "124", "name": "迷唇姐", "type": "冰+超能力", "height_m": 1.4, "tier": "B", "size": "1x2", "normal_price": 600, "shiny_price": 3000, "shiny_mult": 3, "primary_type": "冰", "secondary_type": "超能力"}, {"id": "125", "name": "電擊獸", "type": "電", "height_m": 1.1, "tier": "B", "size": "1x1", "normal_price": 20500, "shiny_price": 102500, "shiny_mult": 5, "primary_type": "電", "secondary_type": ""}, {"id": "126", "name": "鴨嘴火獸", "type": "火", "height_m": 1.3, "tier": "B", "size": "1x1", "normal_price": 17500, "shiny_price": 175000, "shiny_mult": 10, "primary_type": "火", "secondary_type": ""}, {"id": "127", "name": "凱羅斯", "type": "蟲", "height_m": 1.5, "tier": "B", "size": "2x2", "normal_price": 9200, "shiny_price": 27500, "shiny_mult": 3, "primary_type": "蟲", "secondary_type": ""}, {"id": "128", "name": "肯泰羅", "type": "一般", "height_m": 1.4, "tier": "B", "size": "2x2", "normal_price": 8200, "shiny_price": 24500, "shiny_mult": 3, "primary_type": "一般", "secondary_type": ""}, {"id": "129", "name": "鯉魚王", "type": "水", "height_m": 0.9, "tier": "D", "size": "1x1", "normal_price": 150, "shiny_price": 1800, "shiny_mult": 12, "primary_type": "水", "secondary_type": ""}, {"id": "130", "name": "暴鯉龍", "type": "水+飛行", "height_m": 6.5, "tier": "A", "size": "3x3", "normal_price": 35500, "shiny_price": 213000, "shiny_mult": 6, "primary_type": "水", "secondary_type": "飛行"}, {"id": "131", "name": "拉普拉斯", "type": "水+冰", "height_m": 2.5, "tier": "A", "size": "2x2", "normal_price": 53000, "shiny_price": 265000, "shiny_mult": 5, "primary_type": "水", "secondary_type": "冰"}, {"id": "132", "name": "百變怪", "type": "一般", "height_m": 0.3, "tier": "C", "size": "1x1", "normal_price": 350, "shiny_price": 1800, "shiny_mult": 5, "primary_type": "一般", "secondary_type": ""}, {"id": "133", "name": "伊布", "type": "一般", "height_m": 0.3, "tier": "D", "size": "1x1", "normal_price": 1600, "shiny_price": 8000, "shiny_mult": 5, "primary_type": "一般", "secondary_type": ""}, {"id": "134", "name": "水伊布", "type": "水", "height_m": 1.0, "tier": "A", "size": "1x1", "normal_price": 47000, "shiny_price": 141000, "shiny_mult": 3, "primary_type": "水", "secondary_type": ""}, {"id": "135", "name": "雷伊布", "type": "電", "height_m": 0.8, "tier": "A", "size": "1x1", "normal_price": 39000, "shiny_price": 234000, "shiny_mult": 6, "primary_type": "電", "secondary_type": ""}, {"id": "136", "name": "火伊布", "type": "火", "height_m": 0.9, "tier": "A", "size": "1x1", "normal_price": 900, "shiny_price": 4500, "shiny_mult": 8, "primary_type": "火", "secondary_type": ""}, {"id": "137", "name": "3D龍", "type": "一般", "height_m": 0.8, "tier": "C", "size": "1x1", "normal_price": 2300, "shiny_price": 6900, "shiny_mult": 3, "primary_type": "一般", "secondary_type": ""}, {"id": "138", "name": "菊石獸", "type": "岩石+水", "height_m": 0.4, "tier": "D", "size": "1x1", "normal_price": 300, "shiny_price": 900, "shiny_mult": 3, "primary_type": "岩石", "secondary_type": "水"}, {"id": "139", "name": "多刺菊石獸", "type": "岩石+水", "height_m": 1.0, "tier": "B", "size": "1x1", "normal_price": 18000, "shiny_price": 90000, "shiny_mult": 5, "primary_type": "岩石", "secondary_type": "水"}, {"id": "140", "name": "化石盔", "type": "岩石+水", "height_m": 0.5, "tier": "D", "size": "1x1", "normal_price": 1300, "shiny_price": 10500, "shiny_mult": 8, "primary_type": "岩石", "secondary_type": "水"}, {"id": "141", "name": "鐮刀盔", "type": "岩石+水", "height_m": 1.3, "tier": "B", "size": "1x1", "normal_price": 8000, "shiny_price": 40000, "shiny_mult": 5, "primary_type": "岩石", "secondary_type": "水"}, {"id": "142", "name": "化石翼龍", "type": "岩石+飛行", "height_m": 1.8, "tier": "A", "size": "2x2", "normal_price": 13000, "shiny_price": 65000, "shiny_mult": 5, "primary_type": "岩石", "secondary_type": "飛行"}, {"id": "143", "name": "卡比獸", "type": "一般", "height_m": 2.1, "tier": "A", "size": "3x3", "normal_price": 21500, "shiny_price": 64500, "shiny_mult": 3, "primary_type": "一般", "secondary_type": ""}, {"id": "144", "name": "急凍鳥", "type": "冰+飛行", "height_m": 1.7, "tier": "S", "size": "1x2", "normal_price": 1200, "shiny_price": 6000, "shiny_mult": 5, "primary_type": "冰", "secondary_type": "飛行"}, {"id": "145", "name": "閃電鳥", "type": "電+飛行", "height_m": 1.6, "tier": "S", "size": "1x2", "normal_price": 164500, "shiny_price": 823500, "shiny_mult": 5, "primary_type": "電", "secondary_type": "飛行"}, {"id": "146", "name": "火焰鳥", "type": "火+飛行", "height_m": 2.0, "tier": "S", "size": "1x2", "normal_price": 226000, "shiny_price": 678500, "shiny_mult": 3, "primary_type": "火", "secondary_type": "飛行"}, {"id": "147", "name": "迷你龍", "type": "龍", "height_m": 1.8, "tier": "D", "size": "1x2", "normal_price": 100, "shiny_price": 600, "shiny_mult": 6, "primary_type": "龍", "secondary_type": ""}, {"id": "148", "name": "哈克龍", "type": "龍", "height_m": 4.0, "tier": "C", "size": "2x3", "normal_price": 1600, "shiny_price": 13000, "shiny_mult": 8, "primary_type": "龍", "secondary_type": ""}, {"id": "149", "name": "快龍", "type": "龍+飛行", "height_m": 2.2, "tier": "S", "size": "1x2", "normal_price": 175500, "shiny_price": 702000, "shiny_mult": 4, "primary_type": "龍", "secondary_type": "飛行"}, {"id": "150", "name": "超夢", "type": "超能力", "height_m": 2.0, "tier": "S", "size": "2x2", "normal_price": 150500, "shiny_price": 752500, "shiny_mult": 5, "primary_type": "超能力", "secondary_type": ""}, {"id": "151", "name": "夢幻", "type": "超能力", "height_m": 0.4, "tier": "S", "size": "1x1", "normal_price": 112500, "shiny_price": 563500, "shiny_mult": 5, "primary_type": "超能力", "secondary_type": ""}];
+
+    const TIER_RANK = { D: 1, C: 2, B: 3, A: 4, S: 5 };
+    // Replaced yellow with purple (#a855f7) for A tier so it doesn't blend with S-tier orange (#f97316)
+    const TIER_COLOR = { D: '#e2e8f0', C: '#22c55e', B: '#3b82f6', A: '#a855f7', S: '#f97316' };
+    const TIER_LABEL = { D: '白(D)', C: '綠(C)', B: '藍(B)', A: '紫(A)', S: '橘(S)' };
+    const DITTO_COLOR = '#ec4899';
+
+    const CLUE_CATALOG = [
+      { code: 'DITTO_SCAN', name: '百變怪掃描', basePrice: Math.round(90000 / 8 / 100) * 100, effect: '識破並標記所有百變怪假扮位置（估值 $1,000）' },
+      { code: 'SHINY_SCAN', name: '閃光雷達', basePrice: Math.round(112000 / 8 / 100) * 100, effect: '標記閃光寶可夢數量與格子框（不展示是誰）' },
+      { code: 'RANDOM_FULL_INFO', name: '隨機展示一個寶可夢的全部資訊', basePrice: Math.round(68000 / 8 / 100) * 100, effect: '隨機挑出 1 隻物品並高亮框出，顯示編號、品階、屬性、佔格與是否百變怪' },
+      { code: 'RANDOM_TWO_TIERS', name: '隨機展示兩隻寶可夢的品階', basePrice: Math.round(71000 / 8 / 100) * 100, effect: '隨機挑出 2 隻物品以對應品階框色標記，並顯示兩者品階' },
+      { code: 'HIGHEST_TIER_BOX', name: '隨機展示當前等階最高的框', basePrice: Math.round(82000 / 8 / 100) * 100, effect: '找出櫃內最高品階的物品（隨機挑 1 隻）並以品階框色標記' },
+      { code: 'RANDOM_SILHOUETTE', name: '隨機展示某隻寶可夢的輪廓', basePrice: Math.round(56000 / 8 / 100) * 100, effect: '隨機挑出 1 隻寶可夢，在格子上展示其佔格虛線輪廓' },
+      { code: 'RANDOM_BOX_REVEAL', name: '展示隨機一個的框', basePrice: Math.round(49000 / 8 / 100) * 100, effect: '隨機挑出 1 格物品，在格子上展示其佔格框色（百變怪為粉紫框）' },
+      { code: 'TYPE_REVEAL', name: '指定屬性框色揭示', basePrice: Math.round(68000 / 8 / 100) * 100, effect: '揭示指定屬性在貨櫃內的佔格與外框色（不展示是誰）' },
+      { code: 'TIER_REVEAL', name: '指定品階框色揭示', basePrice: Math.round(145000 / 8 / 100) * 100, effect: '揭示指定品階在貨櫃內的佔格與外框色（不展示是誰，高價情報）' },
+      { code: 'TYPE_OCCUPANCY', name: '指定屬性佔格統計', basePrice: Math.round(52000 / 8 / 100) * 100, effect: '統計指定屬性（含雙屬性）在貨櫃內共佔幾格' },
+      { code: 'TIER_OCCUPANCY', name: '指定品階佔格統計', basePrice: Math.round(58000 / 8 / 100) * 100, effect: '統計指定品階在貨櫃內共佔幾格（含偽裝）' },
+      { code: 'BIG_MON_SCAN', name: '巨型體檢', basePrice: Math.round(64000 / 8 / 100) * 100, effect: '標記所有佔格 ≥ 4 格（2×2、2×3、3×3）的格子框（不展示是誰）' },
+      { code: 'COUNT_SUMMARY', name: '貨櫃總量報告', basePrice: Math.round(41000 / 8 / 100) * 100, effect: '顯示本櫃物品總數與大體型數量' }
+    ];
+
+    const state = {
+      roomCode: '', inRoom: false, round: 1, activeTab: 'dex', dexTierFilter: 'ALL', dexSizeFilter: 'ALL', primaryTypeFilter: 'ALL', secondaryTypeFilter: 'ALL',
+      players: [], highestBid: 0, highestBidderId: null, foldedIds: new Set(),
+      containerItems: [], shopClues: [], boughtClues: [], refreshCount: 0,
+      settlementTimer: null, revealedCount: 0, lastSettlement: null
+    };
+
+    function spriteUrl(id) {
+      return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${Number(id)}.png`;
+    }
+    function fmtMoney(n) { return '$' + Math.round(n).toLocaleString('zh-Hant'); }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.add('show');
+      clearTimeout(showToast._t); showToast._t = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    // === Firebase RTDB Public Multiplayer Layer (<1s sync) ===
+    const FB_STORAGE_KEY = 'CONTAINER_DEX_FB_CONFIG_V1';
+    let fbApp = null;
+    let fbDb = null;
+    let fbRoomRef = null;
+    let fbListener = null;
+    let fbRoomsListListener = null;
+    let myPlayerId = 'p_' + Math.random().toString(36).slice(2, 8);
+    let isApplyingRemote = false;
+
+    function syncAiMax() {
+      const maxEl = document.getElementById('inputMaxPlayers');
+      const aiEl = document.getElementById('inputAiCount');
+      const maxP = Math.max(2, Math.min(8, Number(maxEl.value) || 4));
+      maxEl.value = maxP;
+      aiEl.max = String(Math.max(0, maxP - 1));
+      if (Number(aiEl.value) > maxP - 1) aiEl.value = String(maxP - 1);
+    }
+
+    function openFirebaseModal() {
+      const saved = localStorage.getItem(FB_STORAGE_KEY) || '';
+      document.getElementById('fbConfigInput').value = saved;
+      document.getElementById('fbModal').style.display = 'grid';
+    }
+    function closeFirebaseModal() {
+      document.getElementById('fbModal').style.display = 'none';
+    }
+    function saveFirebaseConfig() {
+      const raw = document.getElementById('fbConfigInput').value.trim();
+      try {
+        const cfg = JSON.parse(raw);
+        if (!cfg.databaseURL) return showToast('缺少 databaseURL');
+        localStorage.setItem(FB_STORAGE_KEY, JSON.stringify(cfg));
+        initFirebase(cfg);
+        closeFirebaseModal();
+        showToast('已連線 Firebase 即時同步');
+      } catch (e) {
+        showToast('JSON 格式錯誤');
+      }
+    }
+    function clearFirebaseConfig() {
+      localStorage.removeItem(FB_STORAGE_KEY);
+      if (fbListener && fbRoomRef) fbRoomRef.off('value', fbListener);
+      fbDb = null; fbRoomRef = null;
+      updateSyncBadge(false);
+      closeFirebaseModal();
+      showToast('已切回本機模式');
+    }
+    function updateSyncBadge(connected) {
+      const el = document.getElementById('syncBadge');
+      if (!el) return;
+      if (connected) {
+        el.textContent = 'Firebase 即時同步';
+        el.style.background = 'rgba(34,197,94,0.18)';
+        el.style.color = '#4ade80';
+        el.style.borderColor = '#4ade80';
+      } else {
+        el.textContent = '本機模式';
+        el.style.background = 'rgba(148,163,184,0.16)';
+        el.style.color = '#cbd5e1';
+        el.style.borderColor = '#475569';
+      }
+    }
+    function initFirebase(cfg) {
+      if (!window.firebase) return;
+      try {
+        if (!fbApp) fbApp = firebase.initializeApp(cfg);
+        fbDb = firebase.database();
+        updateSyncBadge(true);
+        subscribePublicRooms();
+      } catch (e) {
+        updateSyncBadge(false);
+      }
+    }
+    function subscribePublicRooms() {
+      if (!fbDb) return;
+      const roomsRef = fbDb.ref('rooms');
+      if (fbRoomsListListener) roomsRef.off('value', fbRoomsListListener);
+      fbRoomsListListener = roomsRef.on('value', (snap) => {
+        const box = document.getElementById('publicRoomsBox');
+        if (!box) return;
+        const val = snap.val() || {};
+        const codes = Object.keys(val).filter(k => val[k] && val[k].privacy === 'public');
+        if (!codes.length) {
+          box.textContent = '公開房間列表：目前沒有進行中的房間';
+          return;
+        }
+        box.innerHTML = '公開房間（點擊房號填入）：' + codes.map(code => {
+          const r = val[code];
+          const pCount = r.players ? Object.keys(r.players).length : 0;
+          return `<button style="margin:2px;padding:2px 8px;font-size:11px;" onclick="document.getElementById('inputRoomCode').value='${code}'">${code} (${pCount}/${r.maxPlayers || 4})</button>`;
+        }).join(' ');
+      });
+    }
+    function subscribeRoom(code) {
+      if (!fbDb) return;
+      if (fbListener && fbRoomRef) fbRoomRef.off('value', fbListener);
+      fbRoomRef = fbDb.ref(`rooms/${code}`);
+      fbListener = fbRoomRef.on('value', (snap) => {
+        const data = snap.val();
+        if (!data) return;
+        isApplyingRemote = true;
+        try {
+          state.roomCode = code;
+          state.inRoom = true;
+          const pMap = data.players || {};
+          const list = Object.values(pMap).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+          const meIdx = list.findIndex(p => p.id === myPlayerId);
+          if (meIdx > 0) {
+            const [me] = list.splice(meIdx, 1);
+            list.unshift(me);
+          }
+          state.players = list.map(p => ({
+            ...p,
+            profits: Array.isArray(p.profits) ? p.profits : [],
+            clueSpent: p.clueSpent || 0
+          }));
+          state.round = data.round || 1;
+          state.highestBid = data.highestBid || 0;
+          state.highestBidderId = data.highestBidderId || null;
+          state.foldedIds = new Set(Object.keys(data.foldedIds || {}));
+          state.containerItems = Array.isArray(data.containerItems) ? data.containerItems : state.containerItems;
+          state.shopClues = Array.isArray(data.shopClues) ? data.shopClues : state.shopClues;
+          state.refreshCount = data.refreshCount || 0;
+
+          if (data.status === 'auction') {
+            showScreen('screenAuction');
+            syncBidInput();
+            renderAuction();
+          } else if (data.status === 'settlement' && data.lastSettlement) {
+            state.lastSettlement = data.lastSettlement;
+            openSettlement();
+          } else if (data.status === 'final') {
+            openFinalSettlement();
+          } else {
+            showScreen('screenLobby');
+            renderLobby();
+          }
+        } finally {
+          isApplyingRemote = false;
+        }
+      });
+    }
+    function pushRoomState(extra = {}) {
+      if (!fbDb || !state.roomCode || isApplyingRemote) return;
+      const playersObj = {};
+      state.players.forEach(p => { playersObj[p.id] = p; });
+      const foldedObj = {};
+      state.foldedIds.forEach(id => { foldedObj[id] = true; });
+      fbDb.ref(`rooms/${state.roomCode}`).update({
+        privacy: 'public',
+        round: state.round,
+        highestBid: state.highestBid,
+        highestBidderId: state.highestBidderId,
+        foldedIds: foldedObj,
+        containerItems: state.containerItems,
+        shopClues: state.shopClues,
+        refreshCount: state.refreshCount,
+        players: playersObj,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP,
+        ...extra
+      });
+    }
+
+    // Boot saved Firebase config if present
+    (function bootFb() {
+      const saved = localStorage.getItem(FB_STORAGE_KEY);
+      if (saved) {
+        try { initFirebase(JSON.parse(saved)); } catch (e) {}
+      }
+    })();
+
+    function buildRoomPlayers(humanName, aiCount) {
+      const list = [
+        { id: myPlayerId, name: humanName || '玩家 A', avatar: '😎', money: START_MONEY, isHuman: true, isHost: true, profits: [], clueSpent: 0, joinedAt: Date.now() }
+      ];
+      const aiAvatars = ['🦊', '🦉', '🐼', '🐨', '🐯', '🐸'];
+      for (let i = 0; i < aiCount; i++) {
+        list.push({
+          id: `ai_${i + 1}`,
+          name: `AI 朋友 ${i + 1}`,
+          avatar: aiAvatars[i % aiAvatars.length],
+          money: START_MONEY,
+          isHuman: false,
+          isHost: false,
+          profits: [],
+          clueSpent: 0,
+          joinedAt: Date.now() + i + 1
+        });
+      }
+      return list;
+    }
+    function createRoom() {
+      syncAiMax();
+      const maxPlayers = Math.max(2, Number(document.getElementById('inputMaxPlayers').value) || 4);
+      const aiCount = Math.max(0, Math.min(maxPlayers - 1, Number(document.getElementById('inputAiCount').value) || 0));
+      const humanName = document.getElementById('inputName').value.trim() || '玩家 A';
+      state.roomCode = String(Math.floor(1000 + Math.random() * 9000));
+      state.inRoom = true;
+      state.players = buildRoomPlayers(humanName, aiCount);
+      state.maxPlayers = maxPlayers;
+      renderLobby();
+      if (fbDb) {
+        const playersObj = {};
+        state.players.forEach(p => { playersObj[p.id] = p; });
+        fbDb.ref(`rooms/${state.roomCode}`).set({
+          roomCode: state.roomCode,
+          privacy: 'public',
+          maxPlayers,
+          aiCount,
+          round: 1,
+          status: 'lobby',
+          highestBid: 0,
+          highestBidderId: null,
+          foldedIds: {},
+          players: playersObj,
+          updatedAt: Date.now()
+        });
+        subscribeRoom(state.roomCode);
+      }
+      showToast(`已建立公開房間 ${state.roomCode}（上限 ${maxPlayers} 人、AI ${aiCount} 位）`);
+    }
+    function joinRoom() {
+      const code = document.getElementById('inputRoomCode').value.trim();
+      if (!code) return showToast('請先輸入房號');
+      const humanName = document.getElementById('inputName').value.trim() || '玩家 A';
+      state.roomCode = code;
+      state.inRoom = true;
+      if (fbDb) {
+        const pRef = fbDb.ref(`rooms/${code}/players/${myPlayerId}`);
+        pRef.set({
+          id: myPlayerId, name: humanName, avatar: '😎', money: START_MONEY,
+          isHuman: true, isHost: false, profits: [], clueSpent: 0, joinedAt: Date.now()
+        });
+        subscribeRoom(code);
+      } else {
+        state.players = buildRoomPlayers(humanName, 1);
+        renderLobby();
+      }
+      showToast('已加入房間 ' + code);
+    }
+    function leaveRoom() {
+      if (fbDb && state.roomCode) {
+        fbDb.ref(`rooms/${state.roomCode}/players/${myPlayerId}`).remove();
+        if (fbListener && fbRoomRef) fbRoomRef.off('value', fbListener);
+      }
+      state.inRoom = false;
+      state.roomCode = '';
+      state.players = [];
+      renderLobby();
+      showToast('已離開房間');
+    }
+    function renderLobby() {
+      const roomCard = document.getElementById('lobbyRoomCard');
+      if (!state.inRoom || !state.players.length) {
+        roomCard.style.display = 'none';
+        return;
+      }
+      roomCard.style.display = 'flex';
+      document.getElementById('roomCodeLabel').textContent = '房號：' + state.roomCode;
+      document.getElementById('lobbyCount').textContent = `人數：${state.players.length} / 4`;
+      document.getElementById('lobbyPlayers').innerHTML = state.players.map(p => `
+        <div class="player-chip"><div class="avatar">${p.avatar}</div><div><div style="font-weight:700">${p.name}</div><div style="font-size:12px;color:var(--muted)">${p.isHuman ? '你（房主）' : '朋友／AI 位'}</div></div></div>
+      `).join('');
+    }
+    function parseSize(sz) { const [w, h] = sz.split('x').map(Number); return { w, h }; }
+
+    function packContainer12x12() {
+      const occupied = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(false));
+      const items = [];
+      let safety = 0;
+      while (safety < 1200) {
+        safety++;
+        let target = null;
+        for (let y = 0; y < GRID_SIZE && !target; y++) {
+          for (let x = 0; x < GRID_SIZE; x++) {
+            if (!occupied[y][x]) { target = { x, y }; break; }
+          }
+        }
+        if (!target) break;
+        const poke = POKEDEX[Math.floor(Math.random() * POKEDEX.length)];
+        const candidates = [parseSize(poke.size), { w: 1, h: 1 }];
+        let chosen = { w: 1, h: 1 };
+        for (const cand of candidates) {
+          if (target.x + cand.w <= GRID_SIZE && target.y + cand.h <= GRID_SIZE) {
+            let fits = true;
+            for (let dy = 0; dy < cand.h; dy++) for (let dx = 0; dx < cand.w; dx++) if (occupied[target.y + dy][target.x + dx]) fits = false;
+            if (fits) { chosen = cand; break; }
+          }
+        }
+        for (let dy = 0; dy < chosen.h; dy++) for (let dx = 0; dx < chosen.w; dx++) occupied[target.y + dy][target.x + dx] = true;
+        const isDitto = Math.random() < 0.05;
+        const isShiny = !isDitto && Math.random() < 0.01;
+        items.push({
+          uid: `item_${items.length}`, x: target.x, y: target.y, w: chosen.w, h: chosen.h,
+          poke, isDitto, isShiny, value: isDitto ? 1000 : (isShiny ? poke.shiny_price : poke.normal_price)
+        });
+      }
+      return items;
+    }
+
+    function refreshCost() { return 10000 * Math.pow(2, Math.floor(state.refreshCount / 5)); }
+
+    function pickRandomItems(n) {
+      const copy = [...state.containerItems].sort(() => Math.random() - 0.5);
+      return copy.slice(0, Math.min(n, copy.length));
+    }
+
+    function generateShopClues() {
+      const mult = 1 + (state.round - 1) * 0.15;
+      const tiers = ['S', 'A', 'B', 'C', 'D'];
+      const pickedTier = tiers[Math.floor(Math.random() * tiers.length)];
+      const types = ['火', '水', '草', '電', '一般', '毒', '地面', '超能力', '蟲', '岩石', '冰', '龍'];
+      const pickedType = types[Math.floor(Math.random() * types.length)];
+
+      const typeCells = state.containerItems.filter(it => it.poke.type.includes(pickedType)).reduce((s, it) => s + it.w * it.h, 0);
+      const tierCells = state.containerItems.filter(it => it.poke.tier === pickedTier).reduce((s, it) => s + it.w * it.h, 0);
+      const shinyCount = state.containerItems.filter(it => it.isShiny).length;
+      const bigItems = state.containerItems.filter(it => it.w * it.h >= 4);
+
+      const maxRank = Math.max(...state.containerItems.map(it => TIER_RANK[it.poke.tier] || 1));
+      const topPool = state.containerItems.filter(it => (TIER_RANK[it.poke.tier] || 1) === maxRank);
+      const highestItem = topPool[Math.floor(Math.random() * topPool.length)] || null;
+      const twoRandom = pickRandomItems(2);
+      const oneSilhouette = pickRandomItems(1)[0] || null;
+      const oneBox = pickRandomItems(1)[0] || null;
+      const oneFull = pickRandomItems(1)[0] || null;
+
+      // Weighted sampling: lower DITTO_SCAN appearance probability (~0.18 relative weight vs 1.0 for others)
+      const weightedPick = (pool, count) => {
+        const remaining = [...pool];
+        const picked = [];
+        for (let k = 0; k < count && remaining.length; k++) {
+          const weights = remaining.map(c => (c.code === 'DITTO_SCAN' ? 0.18 : 1.0));
+          const totalW = weights.reduce((a, b) => a + b, 0);
+          let r = Math.random() * totalW;
+          let chosenIdx = remaining.length - 1;
+          for (let j = 0; j < remaining.length; j++) {
+            r -= weights[j];
+            if (r <= 0) { chosenIdx = j; break; }
+          }
+          picked.push(remaining[chosenIdx]);
+          remaining.splice(chosenIdx, 1);
+        }
+        return picked;
+      };
+      const shuffled = weightedPick(CLUE_CATALOG, 6);
+      state.shopClues = shuffled.map((c, idx) => {
+        let displayName = c.name;
+        if (c.code === 'TYPE_REVEAL' || c.code === 'TYPE_OCCUPANCY') displayName = `${c.name}（${pickedType}屬性）`;
+        else if (c.code === 'TIER_REVEAL' || c.code === 'TIER_OCCUPANCY') displayName = `${c.name}（${TIER_LABEL[pickedTier]}）`;
+        return {
+          id: `clue_${state.round}_${state.refreshCount}_${idx}`,
+          ...c,
+          name: displayName,
+          price: Math.round((c.basePrice * mult) / 1000) * 1000,
+          payload: {
+            tier: pickedTier, type: pickedType, typeCells, tierCells,
+            count: state.containerItems.length, bigCount: bigItems.length, shinyCount,
+            randomUid: oneBox ? oneBox.uid : null,
+            silhouetteUid: oneSilhouette ? oneSilhouette.uid : null,
+            twoUids: twoRandom.map(x => x.uid),
+            highestUid: highestItem ? highestItem.uid : null,
+            fullUid: oneFull ? oneFull.uid : null
+          }
+        };
+      });
+    }
+
+    function startGame() {
+      if (state.players.length < 2) return showToast('至少需要 2 人才能開始遊戲');
+      state.players.forEach(p => { p.money = START_MONEY; p.profits = []; p.clueSpent = 0; });
+      state.round = 1; startRound();
+    }
+    function startRound() {
+      clearTimeout(state.settlementTimer);
+      state.containerItems = packContainer12x12();
+      state.highestBid = 0; state.highestBidderId = null; state.foldedIds = new Set(); state.boughtClues = []; state.refreshCount = 0;
+      generateShopClues(); showScreen('screenAuction'); syncBidInput(); renderAuction();
+    }
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.getElementById('statusHint').textContent = id === 'screenLobby' ? '大廳模式' : id === 'screenAuction' ? `第 ${state.round} / ${TOTAL_ROUNDS} 輪（無時限）` : id === 'screenSettlement' ? '回合結算' : '最終結算';
+    }
+    function renderBaseGrid(boardEl) {
+      boardEl.innerHTML = '';
+      for (let i = 0; i < GRID_SIZE * GRID_SIZE; i++) { const c = document.createElement('div'); c.className = 'cell'; boardEl.appendChild(c); }
+      const layer = document.createElement('div'); layer.className = 'overlay-layer'; boardEl.appendChild(layer); return layer;
+    }
+    function itemStyle(it) { const pct = 100 / GRID_SIZE; return `left:${it.x * pct}%;top:${it.y * pct}%;width:${it.w * pct}%;height:${it.h * pct}%;`; }
+
+    function renderAuction() {
+      document.getElementById('roundLabel').textContent = `第${['一','二','三','四','五'][state.round-1]}輪`;
+      const activeCount = state.players.length - state.foldedIds.size;
+      const leader = state.players.find(p => p.id === state.highestBidderId);
+      document.getElementById('auctionMeta').textContent = `未放棄：${activeCount} 人｜最高價：${state.highestBid ? fmtMoney(state.highestBid) + ' (' + leader.name + ')' : '無'}`;
+      document.getElementById('currentPrice').textContent = state.highestBid ? fmtMoney(state.highestBid) : '$0';
+      const me = state.players[0];
+      document.getElementById('myAvatar').textContent = me.avatar; document.getElementById('myName').textContent = me.name; document.getElementById('myMoney').textContent = fmtMoney(me.money);
+
+      const isFolded = state.foldedIds.has(me.id);
+      const isHighestBidder = state.highestBidderId === me.id;
+      document.getElementById('btnBid').disabled = isFolded;
+      // Current highest bidder cannot fold
+      document.getElementById('btnFold').disabled = isFolded || isHighestBidder;
+
+      const layer = renderBaseGrid(document.getElementById('auctionBoard'));
+      const dittoScanned = state.boughtClues.some(x => x.code === 'DITTO_SCAN');
+
+      state.boughtClues.forEach(clue => {
+        if (clue.code === 'DITTO_SCAN') {
+          state.containerItems.filter(it => it.isDitto).forEach(it => appendBox(layer, it, DITTO_COLOR, null, true, true));
+        } else if (clue.code === 'SHINY_SCAN') {
+          // Count/grid clue: do not show who the Pokémon is
+          state.containerItems.filter(it => it.isShiny).forEach(it => appendBox(layer, it, '#facc15', null, true, true));
+        } else if (clue.code === 'RANDOM_SILHOUETTE') {
+          const target = state.containerItems.find(it => it.uid === clue.payload.silhouetteUid);
+          if (target) appendBox(layer, target, '#38bdf8', null, true, true);
+        } else if (clue.code === 'RANDOM_TWO_TIERS') {
+          (clue.payload.twoUids || []).forEach(uid => {
+            const target = state.containerItems.find(it => it.uid === uid);
+            if (!target) return;
+            const isD = target.isDitto && dittoScanned;
+            appendBox(layer, target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], null, true, true);
+          });
+        } else if (clue.code === 'HIGHEST_TIER_BOX') {
+          const target = state.containerItems.find(it => it.uid === clue.payload.highestUid);
+          if (target) {
+            const isD = target.isDitto && dittoScanned;
+            appendBox(layer, target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], null, true, true);
+          }
+        } else if (clue.code === 'RANDOM_FULL_INFO') {
+          const target = state.containerItems.find(it => it.uid === clue.payload.fullUid);
+          if (target) {
+            const isD = target.isDitto && dittoScanned;
+            appendBox(layer, target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], isD ? 132 : target.poke.id, true, false);
+          }
+        } else if (clue.code === 'RANDOM_BOX_REVEAL') {
+          const target = state.containerItems.find(it => it.uid === clue.payload.randomUid);
+          if (target) {
+            const isD = target.isDitto && dittoScanned;
+            appendBox(layer, target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], null, true, true);
+          }
+        } else if (clue.code === 'TYPE_REVEAL') {
+          // Grid/border clue: do not show who the Pokémon is
+          state.containerItems.filter(it => it.poke.type.includes(clue.payload.type)).forEach(it => {
+            const isD = it.isDitto && dittoScanned;
+            appendBox(layer, it, isD ? DITTO_COLOR : TIER_COLOR[it.poke.tier], null, true, true);
+          });
+        } else if (clue.code === 'TIER_REVEAL') {
+          // Grid/border clue: do not show who the Pokémon is
+          state.containerItems.filter(it => it.poke.tier === clue.payload.tier).forEach(it => {
+            const isD = it.isDitto && dittoScanned;
+            appendBox(layer, it, isD ? DITTO_COLOR : TIER_COLOR[it.poke.tier], null, true, true);
+          });
+        } else if (clue.code === 'BIG_MON_SCAN') {
+          state.containerItems.filter(it => it.w * it.h >= 4).forEach(it => appendBox(layer, it, '#38bdf8', null, false, true));
+        }
+      });
+      renderTab();
+    }
+
+    function appendBox(layer, it, border, spriteId, pop = false, outlineOnly = false) {
+      const el = document.createElement('div');
+      el.className = `reveal-box ${pop ? 'pop' : ''} ${outlineOnly ? 'outline-only' : ''}`;
+      el.style.cssText = itemStyle(it) + `border-color:${border};`;
+      el.innerHTML = spriteId ? `<img src="${spriteUrl(spriteId)}" alt="" onerror="this.style.display='none'" />` : '';
+      layer.appendChild(el);
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['dex', 'clues', 'shop'].forEach(t => document.getElementById('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('active-tab', t === tab));
+      renderTab();
+    }
+
+    function renderTab() {
+      const body = document.getElementById('tabBody');
+      const dittoScanned = state.boughtClues.some(x => x.code === 'DITTO_SCAN');
+      if (state.activeTab === 'dex') {
+        const typeOpts = ['ALL','草','火','水','蟲','一般','毒','電','地面','妖精','格鬥','超能力','岩石','冰','幽靈','龍'];
+        const list = POKEDEX.filter(p => {
+          const types = p.type.split('+');
+          const t1 = types[0] || '';
+          const t2 = types[1] || '';
+          return (state.dexTierFilter === 'ALL' || p.tier === state.dexTierFilter) &&
+            (state.dexSizeFilter === 'ALL' || p.size === state.dexSizeFilter) &&
+            (state.primaryTypeFilter === 'ALL' || t1 === state.primaryTypeFilter) &&
+            (state.secondaryTypeFilter === 'ALL' || (state.secondaryTypeFilter === 'NONE' ? !t2 : t2 === state.secondaryTypeFilter));
+        });
+        body.innerHTML = `<div class="filters">
+          <select onchange="state.dexTierFilter=this.value;renderTab();">
+            <option value="ALL" ${state.dexTierFilter==='ALL'?'selected':''}>全部品階（151）</option>
+            <option value="S" ${state.dexTierFilter==='S'?'selected':''}>S 階(橘)</option>
+            <option value="A" ${state.dexTierFilter==='A'?'selected':''}>A 階(紫)</option>
+            <option value="B" ${state.dexTierFilter==='B'?'selected':''}>B 階(藍)</option>
+            <option value="C" ${state.dexTierFilter==='C'?'selected':''}>C 階(綠)</option>
+            <option value="D" ${state.dexTierFilter==='D'?'selected':''}>D 階(白)</option>
+          </select>
+          <select onchange="state.dexSizeFilter=this.value;renderTab();">
+            <option value="ALL" ${state.dexSizeFilter==='ALL'?'selected':''}>全部佔格</option>
+            <option value="1x1" ${state.dexSizeFilter==='1x1'?'selected':''}>1×1</option>
+            <option value="1x2" ${state.dexSizeFilter==='1x2'?'selected':''}>1×2</option>
+            <option value="2x2" ${state.dexSizeFilter==='2x2'?'selected':''}>2×2</option>
+            <option value="2x3" ${state.dexSizeFilter==='2x3'?'selected':''}>2×3</option>
+            <option value="3x3" ${state.dexSizeFilter==='3x3'?'selected':''}>3×3</option>
+          </select>
+          <select onchange="state.primaryTypeFilter=this.value;renderTab();">
+            <option value="ALL" ${state.primaryTypeFilter==='ALL'?'selected':''}>第一屬性：全部</option>
+            ${typeOpts.slice(1).map(t => `<option value="${t}" ${state.primaryTypeFilter===t?'selected':''}>主：${t}</option>`).join('')}
+          </select>
+          <select onchange="state.secondaryTypeFilter=this.value;renderTab();">
+            <option value="ALL" ${state.secondaryTypeFilter==='ALL'?'selected':''}>第二屬性：全部</option>
+            <option value="NONE" ${state.secondaryTypeFilter==='NONE'?'selected':''}>無第二屬性</option>
+            ${typeOpts.slice(1).map(t => `<option value="${t}" ${state.secondaryTypeFilter===t?'selected':''}>副：${t}</option>`).join('')}
+          </select>
+        </div><div class="dex-grid">${list.map(p => `<div class="dex-card" style="border-color:${TIER_COLOR[p.tier]}"><img src="${spriteUrl(p.id)}" alt="${p.name}" loading="lazy" onerror="this.style.display='none'" /><div style="font-size:11px;font-weight:700">#${p.id} ${p.name}</div><div style="font-size:10px;color:var(--muted)">${TIER_LABEL[p.tier]}｜${p.size}</div><div style="font-size:10px;color:#e2e8f0">$${p.normal_price.toLocaleString()} / <span style="color:#facc15">★$${p.shiny_price.toLocaleString()}</span></div></div>`).join('')}</div>`;
+      } else if (state.activeTab === 'clues') {
+        body.innerHTML = state.boughtClues.length ? state.boughtClues.map((c, i) => {
+          let detail = '';
+          let border = 'var(--border)';
+          if (c.code === 'TYPE_OCCUPANCY') detail = `「${c.payload.type}」屬性佔 ${c.payload.typeCells} 格（含偽裝）`;
+          else if (c.code === 'TIER_OCCUPANCY') { detail = `「${TIER_LABEL[c.payload.tier]}」佔 ${c.payload.tierCells} 格（含偽裝）`; border = TIER_COLOR[c.payload.tier]; }
+          else if (c.code === 'TIER_REVEAL') border = TIER_COLOR[c.payload.tier];
+          else if (c.code === 'DITTO_SCAN') { border = DITTO_COLOR; detail = `偵測到 ${state.containerItems.filter(it => it.isDitto).length} 隻百變怪假扮`; }
+          else if (c.code === 'SHINY_SCAN') detail = `閃光數量：${c.payload.shinyCount}`;
+          else if (c.code === 'COUNT_SUMMARY') detail = `共 ${c.payload.count} 件，大體型(≥4格) ${c.payload.bigCount} 件`;
+          else if (c.code === 'RANDOM_SILHOUETTE') {
+            const t = state.containerItems.find(it => it.uid === c.payload.silhouetteUid);
+            if (t) detail = `輪廓佔格：${t.w}×${t.h}（座標 ${t.x+1},${t.y+1}）`;
+          } else if (c.code === 'RANDOM_TWO_TIERS') {
+            const parts = (c.payload.twoUids || []).map(uid => {
+              const t = state.containerItems.find(it => it.uid === uid);
+              if (!t) return '';
+              return t.isDitto && dittoScanned ? '百變怪(粉紫框)' : `${TIER_LABEL[t.poke.tier]}（${t.w}×${t.h}）`;
+            }).filter(Boolean);
+            detail = parts.join('；');
+          } else if (c.code === 'HIGHEST_TIER_BOX') {
+            const t = state.containerItems.find(it => it.uid === c.payload.highestUid);
+            if (t) {
+              const isD = t.isDitto && dittoScanned;
+              border = isD ? DITTO_COLOR : TIER_COLOR[t.poke.tier];
+              detail = isD ? '最高階目標為百變怪假扮（粉紫框）' : `最高品階：${TIER_LABEL[t.poke.tier]}（${t.w}×${t.h}）`;
+            }
+          } else if (c.code === 'RANDOM_FULL_INFO') {
+            const t = state.containerItems.find(it => it.uid === c.payload.fullUid);
+            if (t) {
+              const isD = t.isDitto && dittoScanned;
+              border = isD ? DITTO_COLOR : TIER_COLOR[t.poke.tier];
+              detail = isD
+                ? `已識破百變怪（假扮 #${t.poke.id} ${t.poke.name}，佔 ${t.w}×${t.h}，估值 $1,000）`
+                : `#${t.poke.id} ${t.poke.name}｜品階 ${TIER_LABEL[t.poke.tier]}｜屬性 ${t.poke.type}｜佔 ${t.w}×${t.h}｜${t.isShiny ? '閃光' : '普通'}`;
+            }
+          }
+          return `<div class="clue-item" style="border-color:${border}"><div class="clue-top"><span>${i + 1}. ${c.name}</span><span>已啟用</span></div><div class="clue-effect">${c.effect}</div>${detail ? `<div class="clue-detail">${detail}</div>` : ''}</div>`;
+        }).join('') : '<div style="color:var(--muted);font-size:13px;">尚未購買線索。</div>';
+      } else {
+        body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:12px;color:var(--muted)">刷新次數：${state.refreshCount}</span><button onclick="refreshShop()">刷新（${fmtMoney(refreshCost())}）</button></div>` + state.shopClues.map(c => `<div class="clue-item" style="border-color:${c.code === 'DITTO_SCAN' ? DITTO_COLOR : 'var(--border)'}"><div class="clue-top"><span>${c.name}</span><span>${fmtMoney(c.price)}</span></div><div class="clue-effect">作用：${c.effect}</div><button onclick="buyClue('${c.id}')">購買線索</button></div>`).join('');
+      }
+    }
+
+    function refreshShop() { const me = state.players[0]; const cost = refreshCost(); if (me.money < cost) return showToast('資金不足'); me.money -= cost; me.clueSpent += cost; state.refreshCount++; generateShopClues(); renderAuction(); }
+    function buyClue(id) { const me = state.players[0]; const idx = state.shopClues.findIndex(c => c.id === id); if (idx === -1) return; const clue = state.shopClues[idx]; if (me.money < clue.price) return showToast('資金不足'); me.money -= clue.price; me.clueSpent += clue.price; state.boughtClues.push(clue); state.shopClues.splice(idx, 1); renderAuction(); showToast('已購買：' + clue.name); }
+    function syncBidInput() { document.getElementById('bidInput').value = (state.highestBid || 0) + MIN_INCREMENT; }
+    function addBid(delta) { const el = document.getElementById('bidInput'); el.value = Math.max(Number(el.value) || 0, state.highestBid + MIN_INCREMENT) + delta; }
+    function submitBid() { const me = state.players[0]; if (state.foldedIds.has(me.id)) return; const val = Number(document.getElementById('bidInput').value); const minNeed = (state.highestBid || 0) + MIN_INCREMENT; if (!val || val < minNeed) return showToast('最低需出 ' + fmtMoney(minNeed)); if (val > me.money) return showToast('超過可用資金'); state.highestBid = val; state.highestBidderId = me.id; syncBidInput(); renderAuction(); checkAuctionEnd(); }
+
+    function foldAuction() {
+      const me = state.players[0];
+      if (state.highestBidderId === me.id) return showToast('你目前是最高出價者，無法放棄');
+      state.foldedIds.add(me.id);
+      renderAuction();
+      if (!checkAuctionEnd()) pushRoomState({ status: 'auction' });
+    }
+
+    function aiStepBid() {
+      const activeAI = state.players.filter(p => !p.isHuman && !state.foldedIds.has(p.id));
+      if (!activeAI.length) return checkAuctionEnd();
+      const actor = activeAI[Math.floor(Math.random() * activeAI.length)];
+      const canFold = state.highestBidderId !== actor.id;
+      if (canFold && Math.random() < 0.35) {
+        state.foldedIds.add(actor.id);
+        showToast(`${actor.name} 放棄出價`);
+      } else {
+        const nextBid = (state.highestBid || 0) + MIN_INCREMENT * (1 + Math.floor(Math.random() * 6));
+        if (nextBid <= actor.money) { state.highestBid = nextBid; state.highestBidderId = actor.id; showToast(`${actor.name} 出價 ${fmtMoney(nextBid)}`); }
+        else if (canFold) state.foldedIds.add(actor.id);
+      }
+      renderAuction(); syncBidInput(); checkAuctionEnd();
+    }
+
+    function checkAuctionEnd() {
+      const totalPlayers = state.players.length;
+      const foldedCount = state.foldedIds.size;
+      const allFolded = foldedCount >= totalPlayers;
+      const othersFoldedWithLeader = state.highestBidderId !== null && foldedCount >= totalPlayers - 1 && !state.foldedIds.has(state.highestBidderId);
+      if (!allFolded && !othersFoldedWithLeader) return false;
+      clearTimeout(state.settlementTimer);
+      const winner = othersFoldedWithLeader ? state.players.find(p => p.id === state.highestBidderId) : null;
+      const totalValue = state.containerItems.reduce((s, it) => s + it.value, 0);
+      const profit = winner ? (winner.money -= state.highestBid, totalValue - state.highestBid) : 0;
+      state.players.forEach(p => p.profits.push(winner && p.id === winner.id ? profit : 0));
+      state.lastSettlement = { winner, totalValue, profit };
+      pushRoomState({ status: 'settlement', lastSettlement: state.lastSettlement });
+      openSettlement();
+      return true;
+    }
+
+    function openSettlement() {
+      showScreen('screenSettlement');
+      const { winner, totalValue, profit } = state.lastSettlement;
+      document.getElementById('winnerLabel').textContent = winner ? `歸屬：${winner.name}（得標 ${fmtMoney(state.highestBid)}）` : '歸屬：流標';
+      document.getElementById('sumValue').textContent = fmtMoney(totalValue);
+      document.getElementById('sumProfit').textContent = fmtMoney(profit);
+      const layer = renderBaseGrid(document.getElementById('settlementBoard'));
+      const lootList = document.getElementById('lootList'); lootList.innerHTML = ''; state.revealedCount = 0;
+      const revealNext = () => {
+        if (state.revealedCount >= state.containerItems.length) return;
+        const it = state.containerItems[state.revealedCount++];
+        const border = it.isDitto ? DITTO_COLOR : TIER_COLOR[it.poke.tier];
+        const tag = it.isDitto ? `百變怪(扮${it.poke.name})` : (it.isShiny ? `★${it.poke.name}` : it.poke.name);
+        appendBox(layer, it, border, it.isDitto ? 132 : it.poke.id, true);
+        const row = document.createElement('div'); row.className = 'loot-row'; row.style.borderColor = border; row.innerHTML = `<span>${tag}（${it.w}×${it.h}）</span><strong>${fmtMoney(it.value)}</strong>`; lootList.appendChild(row);
+        state.settlementTimer = setTimeout(revealNext, 75);
+      };
+      revealNext();
+    }
+
+    function revealAllSettlement() {
+      clearTimeout(state.settlementTimer);
+      const layer = document.getElementById('settlementBoard').querySelector('.overlay-layer');
+      const lootList = document.getElementById('lootList');
+      while (state.revealedCount < state.containerItems.length) {
+        const it = state.containerItems[state.revealedCount++];
+        const border = it.isDitto ? DITTO_COLOR : TIER_COLOR[it.poke.tier];
+        const tag = it.isDitto ? `百變怪(扮${it.poke.name})` : (it.isShiny ? `★${it.poke.name}` : it.poke.name);
+        appendBox(layer, it, border, it.isDitto ? 132 : it.poke.id, false);
+        const row = document.createElement('div'); row.className = 'loot-row'; row.style.borderColor = border; row.innerHTML = `<span>${tag}（${it.w}×${it.h}）</span><strong>${fmtMoney(it.value)}</strong>`; lootList.appendChild(row);
+      }
+    }
+
+    function nextRoundOrFinal() {
+      clearTimeout(state.settlementTimer);
+      if (state.round < TOTAL_ROUNDS) {
+        const rIdx = state.round - 1;
+        state.players.forEach(p => { const lastProfit = p.profits[rIdx] || 0; if (lastProfit > 0) p.money += lastProfit; });
+        state.round++; startRound();
+      } else openFinalSettlement();
+    }
+
+    function openFinalSettlement() {
+      showScreen('screenFinal');
+      pushRoomState({ status: 'final' });
+      let best = null;
+      document.getElementById('finalTable').innerHTML = '<tr><th>玩家</th><th>第一輪</th><th>第二輪</th><th>第三輪</th><th>第四輪</th><th>第五輪</th><th>線索總花費</th><th>總計</th></tr>' + state.players.map(p => {
+        const total = p.profits.reduce((a, b) => a + b, 0) - (p.clueSpent || 0);
+        if (!best || total > best.total) best = { name: p.name, total };
+        return `<tr><td>${p.avatar} ${p.name}</td>` + p.profits.map(v => `<td>${fmtMoney(v)}</td>`).join('') + `<td>${fmtMoney(p.clueSpent || 0)}</td><td><strong>${fmtMoney(total)}</strong></td></tr>`;
+      }).join('');
+      document.getElementById('finalWinner').textContent = `最終贏家：${best ? best.name + ' (' + fmtMoney(best.total) + ')' : '---'}`;
+    }
+    function resetToLobby() { clearTimeout(state.settlementTimer); showScreen('screenLobby'); renderLobby(); }
+    renderLobby();
+  </script>
+
+  <div id="fbModal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.78); z-index:200; place-items:center;">
+    <div class="card" style="width:min(540px, 92vw); gap:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 style="margin:0;">Firebase Realtime Database 設定（公開房間）</h2>
+        <button onclick="closeFirebaseModal()">關閉</button>
+      </div>
+      <div style="font-size:12px; color:var(--muted);">
+        貼上 Firebase Console 的 config JSON（需啟用 Realtime Database 且套用 <code>database.rules.json</code>）。儲存後會自動存入 <code>localStorage</code> 並啟用 &lt;1s 即時同步。
+      </div>
+      <textarea id="fbConfigInput" rows="7" style="background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px; font-family:monospace; font-size:12px;" placeholder='{"apiKey":"...","databaseURL":"https://your-project-default-rtdb.firebaseio.com","projectId":"..."}'></textarea>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="danger" onclick="clearFirebaseConfig()">清除並回本機</button>
+        <button class="primary" onclick="saveFirebaseConfig()">儲存並連線</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
