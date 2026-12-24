@@ -177,7 +177,7 @@
       <div class="brand">
         <span>貨櫃情報拍賣</span>
         <span class="badge">12×12 完整 151・無時間限制</span>
-        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.2.6</span>
+        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.2.7</span>
       </div>
       <div class="header-actions">
         <span id="syncBadge" class="badge" style="background:rgba(148,163,184,0.16);color:#cbd5e1;border-color:#475569;">本機模式</span>
@@ -190,7 +190,7 @@
     <section id="screenLobby" class="screen active">
       <div class="lobby">
         <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.2.6</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.2.7</span></div>
           <div class="field"><label>輸入名稱</label><input id="inputName" value="玩家 A" maxlength="12" /></div>
           <div style="display:flex; gap:8px;"><button class="primary" style="flex:1" onclick="createRoom()">創建房間</button></div>
           <div class="field"><label>輸入房號</label><input id="inputRoomCode" placeholder="例如 8429" maxlength="6" /></div>
@@ -327,7 +327,7 @@
     const TOTAL_ROUNDS = 5;
     const START_MONEY = 5000000;
     const MIN_INCREMENT = 1000;
-    const APP_VERSION = "v1.2.6";
+    const APP_VERSION = "v1.2.7";
     const DEFAULT_FB_CONFIG = {
       apiKey: "AIzaSyACRnTWTgqqidQ6VhqvX5KCp8CY6u5_bvo",
       authDomain: "pokemon-treasure.firebaseapp.com",
@@ -367,6 +367,7 @@
       containerItems: [], shopClues: [], boughtClues: [], refreshCount: 0,
       settlementTimer: null, revealedCount: 0, lastSettlement: null,
       settledThisRound: false,
+      roundToken: '', shopRoundToken: '',
       lastAuctionOverlayKey: '', lastSettlementKey: ''
     };
     function getMe() {
@@ -517,26 +518,30 @@
             clueSpent: p.clueSpent || 0
           }));
           const incomingRound = data.round || 1;
+          const incomingToken = data.roundToken || String(incomingRound);
           const wasAuctionActive = document.getElementById('screenAuction').classList.contains('active');
-          if (incomingRound !== state.round || (data.status === 'auction' && !wasAuctionActive && state.settledThisRound)) {
-            state.boughtClues = [];
-            state.lastAuctionOverlayKey = '';
-            state.lastSettlementKey = '';
-          }
           state.round = incomingRound;
+          state.roundToken = incomingToken;
           state.settledThisRound = (data.status === 'settlement' || data.status === 'final');
           state.highestBid = data.highestBid || 0;
           state.highestBidderId = data.highestBidderId || null;
           state.foldedIds = new Set(Object.keys(data.foldedIds || {}));
           state.containerItems = Array.isArray(data.containerItems) ? data.containerItems : state.containerItems;
-          state.shopClues = Array.isArray(data.shopClues) ? data.shopClues : state.shopClues;
-          state.refreshCount = data.refreshCount || 0;
 
           if (data.status === 'auction') {
             const wasOtherScreen = !wasAuctionActive;
+            const isNewRound = (state.shopRoundToken !== incomingToken);
+            if (isNewRound) {
+              state.shopRoundToken = incomingToken;
+              state.boughtClues = [];
+              state.refreshCount = 0;
+              state.lastAuctionOverlayKey = '';
+              state.lastSettlementKey = '';
+              if (state.containerItems.length) generateShopClues();
+            }
             showScreen('screenAuction');
             syncBidInput();
-            renderAuction(wasOtherScreen);
+            renderAuction(wasOtherScreen || isNewRound);
           } else if (data.status === 'settlement' && data.lastSettlement) {
             state.lastSettlement = data.lastSettlement;
             openSettlement();
@@ -579,8 +584,6 @@
         highestBidderId: state.highestBidderId,
         foldedIds: foldedObj,
         containerItems: state.containerItems,
-        shopClues: state.shopClues,
-        refreshCount: state.refreshCount,
         players: playersObj,
         updatedAt: firebase.database.ServerValue.TIMESTAMP,
         ...extra
@@ -862,11 +865,13 @@
     function startRound() {
       clearTimeout(state.settlementTimer);
       state.settledThisRound = false;
+      state.roundToken = `${state.round}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      state.shopRoundToken = state.roundToken;
       state.lastAuctionOverlayKey = '';
       state.lastSettlementKey = '';
       state.containerItems = packContainer12x12();
       state.highestBid = 0; state.highestBidderId = null; state.foldedIds = new Set(); state.boughtClues = []; state.refreshCount = 0;
-      generateShopClues(); showScreen('screenAuction'); syncBidInput(); renderAuction(true); pushRoomState({ status: 'auction', settledRound: null, lastSettlement: null });
+      generateShopClues(); showScreen('screenAuction'); syncBidInput(); renderAuction(true); pushRoomState({ status: 'auction', roundToken: state.roundToken, settledRound: null, lastSettlement: null });
     }
     function showScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
