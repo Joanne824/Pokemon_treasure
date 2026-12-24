@@ -113,12 +113,12 @@
     .reveal-box {
       position: absolute; display: flex; align-items: center; justify-content: center;
       border-width: 2.5px; border-style: solid; border-radius: 5px;
-      background: rgba(15, 23, 42, 0.86); overflow: hidden; padding: 2px;
+      background: rgba(15, 23, 42, 0.86); overflow: hidden; padding: 2px; z-index: 2;
     }
     .reveal-box.pop { animation: popIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
     @keyframes popIn { from { opacity: 0; transform: scale(0.72); } to { opacity: 1; transform: scale(1); } }
     .reveal-box img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.65)); }
-    .outline-only { background: rgba(56, 189, 248, 0.14); border-style: dashed; }
+    .outline-only { background: rgba(56, 189, 248, 0.28); border-style: dashed; z-index: 1; }
 
     .right-panel { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
     .price-tabs-card {
@@ -177,7 +177,7 @@
       <div class="brand">
         <span>貨櫃情報拍賣</span>
         <span class="badge">12×12 完整 151・無時間限制</span>
-        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.2.7</span>
+        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.2.8</span>
       </div>
       <div class="header-actions">
         <span id="syncBadge" class="badge" style="background:rgba(148,163,184,0.16);color:#cbd5e1;border-color:#475569;">本機模式</span>
@@ -190,7 +190,7 @@
     <section id="screenLobby" class="screen active">
       <div class="lobby">
         <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.2.7</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.2.8</span></div>
           <div class="field"><label>輸入名稱</label><input id="inputName" value="玩家 A" maxlength="12" /></div>
           <div style="display:flex; gap:8px;"><button class="primary" style="flex:1" onclick="createRoom()">創建房間</button></div>
           <div class="field"><label>輸入房號</label><input id="inputRoomCode" placeholder="例如 8429" maxlength="6" /></div>
@@ -327,7 +327,7 @@
     const TOTAL_ROUNDS = 5;
     const START_MONEY = 5000000;
     const MIN_INCREMENT = 1000;
-    const APP_VERSION = "v1.2.7";
+    const APP_VERSION = "v1.2.8";
     const DEFAULT_FB_CONFIG = {
       apiKey: "AIzaSyACRnTWTgqqidQ6VhqvX5KCp8CY6u5_bvo",
       authDomain: "pokemon-treasure.firebaseapp.com",
@@ -368,6 +368,7 @@
       settlementTimer: null, revealedCount: 0, lastSettlement: null,
       settledThisRound: false,
       roundToken: '', shopRoundToken: '',
+      revealedAuctionUids: new Set(),
       lastAuctionOverlayKey: '', lastSettlementKey: ''
     };
     function getMe() {
@@ -535,6 +536,7 @@
               state.shopRoundToken = incomingToken;
               state.boughtClues = [];
               state.refreshCount = 0;
+              state.revealedAuctionUids = new Set();
               state.lastAuctionOverlayKey = '';
               state.lastSettlementKey = '';
               if (state.containerItems.length) generateShopClues();
@@ -867,6 +869,7 @@
       state.settledThisRound = false;
       state.roundToken = `${state.round}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       state.shopRoundToken = state.roundToken;
+      state.revealedAuctionUids = new Set();
       state.lastAuctionOverlayKey = '';
       state.lastSettlementKey = '';
       state.containerItems = packContainer12x12();
@@ -929,56 +932,82 @@
         state.lastAuctionOverlayKey = overlayKey;
         const layer = renderBaseGrid(boardEl, true);
         const dittoScanned = state.boughtClues.some(x => x.code === 'DITTO_SCAN');
+        const boxMap = new Map();
+        const markBox = (it, border, priority, spriteId = null, allowPop = true, outlineOnly = true) => {
+          if (!it) return;
+          const prev = boxMap.get(it.uid);
+          if (!prev) {
+            boxMap.set(it.uid, { it, border, priority, spriteId, allowPop, outlineOnly });
+            return;
+          }
+          // Keep sprite visible and never let an outline-only clue cover a revealed Pokémon
+          if (spriteId) {
+            prev.spriteId = spriteId;
+            prev.outlineOnly = false;
+          }
+          if (priority >= prev.priority) {
+            prev.border = border;
+            prev.priority = priority;
+          }
+          if (!outlineOnly) prev.outlineOnly = false;
+        };
         state.boughtClues.forEach(clue => {
-        if (clue.code === 'DITTO_SCAN') {
-          state.containerItems.filter(it => it.isDitto).forEach(it => appendBox(layer, it, DITTO_COLOR, null, true, true));
-        } else if (clue.code === 'SHINY_SCAN') {
-          // Count/grid clue: do not show who the Pokémon is
-          state.containerItems.filter(it => it.isShiny).forEach(it => appendBox(layer, it, '#facc15', null, true, true));
-        } else if (clue.code === 'RANDOM_SILHOUETTE') {
-          const target = state.containerItems.find(it => it.uid === clue.payload.silhouetteUid);
-          if (target) appendBox(layer, target, '#38bdf8', null, true, true);
-        } else if (clue.code === 'RANDOM_TWO_TIERS') {
-          (clue.payload.twoUids || []).forEach(uid => {
-            const target = state.containerItems.find(it => it.uid === uid);
-            if (!target) return;
-            const isD = target.isDitto && dittoScanned;
-            appendBox(layer, target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], null, true, true);
-          });
-        } else if (clue.code === 'HIGHEST_TIER_BOX') {
-          const target = state.containerItems.find(it => it.uid === clue.payload.highestUid);
-          if (target) {
-            const isD = target.isDitto && dittoScanned;
-            appendBox(layer, target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], null, true, true);
+          if (clue.code === 'DITTO_SCAN') {
+            state.containerItems.filter(it => it.isDitto).forEach(it => markBox(it, DITTO_COLOR, 5, null, true, true));
+          } else if (clue.code === 'SHINY_SCAN') {
+            // Count/grid clue: do not show who the Pokémon is
+            state.containerItems.filter(it => it.isShiny).forEach(it => markBox(it, '#facc15', 2, null, true, true));
+          } else if (clue.code === 'RANDOM_SILHOUETTE') {
+            const target = state.containerItems.find(it => it.uid === clue.payload.silhouetteUid);
+            if (target) markBox(target, '#38bdf8', 1, null, true, true);
+          } else if (clue.code === 'RANDOM_TWO_TIERS') {
+            (clue.payload.twoUids || []).forEach(uid => {
+              const target = state.containerItems.find(it => it.uid === uid);
+              if (!target) return;
+              const isD = target.isDitto && dittoScanned;
+              markBox(target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], 3, null, true, true);
+            });
+          } else if (clue.code === 'HIGHEST_TIER_BOX') {
+            const target = state.containerItems.find(it => it.uid === clue.payload.highestUid);
+            if (target) {
+              const isD = target.isDitto && dittoScanned;
+              markBox(target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], 3, null, true, true);
+            }
+          } else if (clue.code === 'RANDOM_FULL_INFO') {
+            const target = state.containerItems.find(it => it.uid === clue.payload.fullUid);
+            if (target) {
+              const isD = target.isDitto && dittoScanned;
+              markBox(target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], 4, isD ? 132 : target.poke.id, true, false);
+            }
+          } else if (clue.code === 'RANDOM_BOX_REVEAL') {
+            const target = state.containerItems.find(it => it.uid === clue.payload.randomUid);
+            if (target) {
+              const isD = target.isDitto && dittoScanned;
+              markBox(target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], 3, null, true, true);
+            }
+          } else if (clue.code === 'TYPE_REVEAL') {
+            // Grid/border clue: do not show who the Pokémon is
+            state.containerItems.filter(it => it.poke.type.includes(clue.payload.type)).forEach(it => {
+              const isD = it.isDitto && dittoScanned;
+              markBox(it, isD ? DITTO_COLOR : TIER_COLOR[it.poke.tier], 3, null, true, true);
+            });
+          } else if (clue.code === 'TIER_REVEAL') {
+            // Grid/border clue: do not show who the Pokémon is
+            state.containerItems.filter(it => it.poke.tier === clue.payload.tier).forEach(it => {
+              const isD = it.isDitto && dittoScanned;
+              markBox(it, isD ? DITTO_COLOR : TIER_COLOR[it.poke.tier], 3, null, true, true);
+            });
+          } else if (clue.code === 'BIG_MON_SCAN') {
+            state.containerItems.filter(it => it.w * it.h >= 4).forEach(it => markBox(it, '#38bdf8', 1, null, false, true));
           }
-        } else if (clue.code === 'RANDOM_FULL_INFO') {
-          const target = state.containerItems.find(it => it.uid === clue.payload.fullUid);
-          if (target) {
-            const isD = target.isDitto && dittoScanned;
-            appendBox(layer, target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], isD ? 132 : target.poke.id, true, false);
-          }
-        } else if (clue.code === 'RANDOM_BOX_REVEAL') {
-          const target = state.containerItems.find(it => it.uid === clue.payload.randomUid);
-          if (target) {
-            const isD = target.isDitto && dittoScanned;
-            appendBox(layer, target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], null, true, true);
-          }
-        } else if (clue.code === 'TYPE_REVEAL') {
-          // Grid/border clue: do not show who the Pokémon is
-          state.containerItems.filter(it => it.poke.type.includes(clue.payload.type)).forEach(it => {
-            const isD = it.isDitto && dittoScanned;
-            appendBox(layer, it, isD ? DITTO_COLOR : TIER_COLOR[it.poke.tier], null, true, true);
-          });
-        } else if (clue.code === 'TIER_REVEAL') {
-          // Grid/border clue: do not show who the Pokémon is
-          state.containerItems.filter(it => it.poke.tier === clue.payload.tier).forEach(it => {
-            const isD = it.isDitto && dittoScanned;
-            appendBox(layer, it, isD ? DITTO_COLOR : TIER_COLOR[it.poke.tier], null, true, true);
-          });
-        } else if (clue.code === 'BIG_MON_SCAN') {
-          state.containerItems.filter(it => it.w * it.h >= 4).forEach(it => appendBox(layer, it, '#38bdf8', null, false, true));
-        }
-      });
+        });
+        const nextRevealedUids = new Set();
+        boxMap.forEach(({ it, border, spriteId, allowPop, outlineOnly }) => {
+          const isFirstReveal = !state.revealedAuctionUids.has(it.uid);
+          appendBox(layer, it, border, spriteId, isFirstReveal && allowPop, outlineOnly);
+          nextRevealedUids.add(it.uid);
+        });
+        state.revealedAuctionUids = nextRevealedUids;
       }
       const btnAi = document.getElementById('btnAiBid');
       if (btnAi) {
