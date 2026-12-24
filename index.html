@@ -238,7 +238,7 @@
       <div class="brand">
         <span>貨櫃情報拍賣</span>
         <span class="badge">12×12 完整 151・無時間限制</span>
-        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.2.10</span>
+        <span id="versionBadge" class="badge" style="background:rgba(250,204,21,0.14);color:#fde047;border-color:rgba(250,204,21,0.35);">v1.3.0</span>
       </div>
       <div class="header-actions">
         <span id="syncBadge" class="badge" style="background:rgba(148,163,184,0.16);color:#cbd5e1;border-color:#475569;">本機模式</span>
@@ -251,7 +251,7 @@
     <section id="screenLobby" class="screen active">
       <div class="lobby">
         <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.2.10</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h2 style="margin:0;">加入或創建房間</h2><span style="font-size:12px;color:var(--muted);">版本 v1.3.0</span></div>
           <div class="field"><label>輸入名稱</label><input id="inputName" value="玩家 A" maxlength="12" /></div>
           <div style="display:flex; gap:8px;"><button class="primary" style="flex:1" onclick="createRoom()">創建房間</button></div>
           <div class="field"><label>輸入房號</label><input id="inputRoomCode" placeholder="例如 8429" maxlength="6" /></div>
@@ -388,7 +388,7 @@
     const TOTAL_ROUNDS = 5;
     const START_MONEY = 5000000;
     const MIN_INCREMENT = 1000;
-    const APP_VERSION = "v1.2.10";
+    const APP_VERSION = "v1.3.0";
     const DEFAULT_FB_CONFIG = {
       apiKey: "AIzaSyACRnTWTgqqidQ6VhqvX5KCp8CY6u5_bvo",
       authDomain: "pokemon-treasure.firebaseapp.com",
@@ -406,20 +406,30 @@
     const TIER_LABEL = { D: '白(D)', C: '綠(C)', B: '藍(B)', A: '紫(A)', S: '橘(S)' };
     const DITTO_COLOR = '#ec4899';
 
+    const CLUE_WEIGHTS = {
+      DITTO_SCAN: 0.18,
+      SHINY_SCAN: 0.25,
+      TYPE_REVEAL: 2.2,
+      TYPE_OCCUPANCY: 2.2,
+      CONTAINER_AVG_VALUE: 0.06
+    };
+
     const CLUE_CATALOG = [
       { code: 'DITTO_SCAN', name: '百變怪掃描', basePrice: Math.round(90000 / 8 / 100) * 100, effect: '識破並標記所有百變怪假扮位置（估值 $1,000）' },
-      { code: 'SHINY_SCAN', name: '閃光雷達', basePrice: Math.round(112000 / 8 / 100) * 100, effect: '標記閃光寶可夢數量與格子框（不展示是誰）' },
-      { code: 'RANDOM_FULL_INFO', name: '隨機展示一個寶可夢的全部資訊', basePrice: Math.round(68000 / 8 / 100) * 100, effect: '隨機挑出 1 隻物品並高亮框出，顯示編號、品階、屬性、佔格與是否百變怪' },
-      { code: 'RANDOM_TWO_TIERS', name: '隨機展示兩隻寶可夢的品階', basePrice: Math.round(71000 / 8 / 100) * 100, effect: '隨機挑出 2 隻物品以對應品階框色標記，並顯示兩者品階' },
-      { code: 'HIGHEST_TIER_BOX', name: '隨機展示當前等階最高的框', basePrice: Math.round(82000 / 8 / 100) * 100, effect: '找出櫃內最高品階的物品（隨機挑 1 隻）並以品階框色標記' },
+      { code: 'SHINY_SCAN', name: '閃光雷達', basePrice: Math.round(112000 / 8 / 100) * 100, effect: '標記閃光寶可夢數量與格子框（不展示是誰，低出現率）' },
+      { code: 'RANDOM_FULL_INFO', name: '隨機展示三個寶可夢的全部資訊', basePrice: Math.round(68000 / 8 / 100) * 100, effect: '隨機挑出 3 隻物品並高亮框出，顯示編號、品階、屬性、佔格與閃光狀態（百變怪顯示假扮資訊）' },
+      { code: 'RANDOM_TWO_TIERS', name: '隨機展示兩隻寶可夢的品階', basePrice: Math.round(71000 / 8 / 100) * 100, effect: '隨機挑出 2 隻物品以對應品階框色標記，並顯示兩者品階（百變怪顯示假扮資訊）' },
+      { code: 'HIGHEST_TIER_BOX', name: '隨機展示當前等階最高的框', basePrice: 5000, effect: '找出櫃內最高品階的物品（隨機挑 1 隻）並以品階框色標記（百變怪顯示假扮資訊）' },
       { code: 'RANDOM_SILHOUETTE', name: '隨機展示某隻寶可夢的輪廓', basePrice: Math.round(56000 / 8 / 100) * 100, effect: '隨機挑出 1 隻寶可夢，在格子上展示其佔格虛線輪廓' },
-      { code: 'RANDOM_BOX_REVEAL', name: '展示隨機一個的框', basePrice: Math.round(49000 / 8 / 100) * 100, effect: '隨機挑出 1 格物品，在格子上展示其佔格框色（百變怪為粉紫框）' },
-      { code: 'TYPE_REVEAL', name: '指定屬性框色揭示', basePrice: Math.round(68000 / 8 / 100) * 100, effect: '揭示指定屬性在貨櫃內的佔格與外框色（不展示是誰）' },
-      { code: 'TIER_REVEAL', name: '指定品階框色揭示', basePrice: Math.round(145000 / 8 / 100) * 100, effect: '揭示指定品階在貨櫃內的佔格與外框色（不展示是誰，高價情報）' },
+      { code: 'RANDOM_BOX_REVEAL', name: '展示隨機五個寶可夢的框', basePrice: Math.round(49000 / 8 / 100) * 100, effect: '隨機挑出 5 隻物品，在格子上展示其佔格與外框色（百變怪顯示假扮資訊）' },
+      { code: 'TYPE_REVEAL', name: '指定屬性框色揭示', basePrice: Math.round(68000 / 8 / 100) * 100, effect: '揭示指定屬性在貨櫃內的佔格與外框色（不展示是誰，百變怪顯示假扮資訊）' },
+      { code: 'TIER_REVEAL', name: '指定品階框色揭示', basePrice: Math.round(145000 / 8 / 100) * 100, effect: '揭示指定品階在貨櫃內的佔格與外框色（不展示是誰，S階高價）' },
       { code: 'TYPE_OCCUPANCY', name: '指定屬性佔格統計', basePrice: Math.round(52000 / 8 / 100) * 100, effect: '統計指定屬性（含雙屬性）在貨櫃內共佔幾格' },
-      { code: 'TIER_OCCUPANCY', name: '指定品階佔格統計', basePrice: Math.round(58000 / 8 / 100) * 100, effect: '統計指定品階在貨櫃內共佔幾格（含偽裝）' },
-      { code: 'BIG_MON_SCAN', name: '巨型體檢', basePrice: Math.round(64000 / 8 / 100) * 100, effect: '標記所有佔格 ≥ 4 格（2×2、2×3、3×3）的格子框（不展示是誰）' },
-      { code: 'COUNT_SUMMARY', name: '貨櫃總量報告', basePrice: Math.round(41000 / 8 / 100) * 100, effect: '顯示本櫃物品總數與大體型數量' }
+      { code: 'TIER_OCCUPANCY', name: '指定品階佔格統計', basePrice: Math.round(58000 / 8 / 100) * 100, effect: '統計指定品階在貨櫃內共佔幾格（含偽裝，S階高價）' },
+      { code: 'TIER_PRICE_SUMMARY', name: '指定品階平均與總價報告', basePrice: 13000, effect: '揭露指定品階在貨櫃內的平均價格與總價格（依實際價值計算）' },
+      { code: 'BIG_MON_SCAN', name: '巨型體檢', basePrice: 16000, effect: '標記所有佔格 ≥ 4 格（2×2、2×3、3×3）的格子框（不展示是誰）' },
+      { code: 'COUNT_SUMMARY', name: '貨櫃總量報告', basePrice: Math.round(41000 / 8 / 100) * 100, effect: '顯示本櫃物品總數與大體型數量' },
+      { code: 'CONTAINER_AVG_VALUE', name: '貨櫃每隻寶可夢平均價值', basePrice: 80000, effect: '揭露整個貨櫃每隻寶可夢的平均實際價值（極低機率・極高價情報）' }
     ];
 
     const state = {
@@ -868,29 +878,27 @@
     function generateShopClues() {
       const mult = 1 + (state.round - 1) * 0.15;
       const tiers = ['S', 'A', 'B', 'C', 'D'];
-      const pickedTier = tiers[Math.floor(Math.random() * tiers.length)];
       const types = ['火', '水', '草', '電', '一般', '毒', '地面', '超能力', '蟲', '岩石', '冰', '龍'];
-      const pickedType = types[Math.floor(Math.random() * types.length)];
 
-      const typeCells = state.containerItems.filter(it => it.poke.type.includes(pickedType)).reduce((s, it) => s + it.w * it.h, 0);
-      const tierCells = state.containerItems.filter(it => it.poke.tier === pickedTier).reduce((s, it) => s + it.w * it.h, 0);
       const shinyCount = state.containerItems.filter(it => it.isShiny).length;
       const bigItems = state.containerItems.filter(it => it.w * it.h >= 4);
+      const containerTotalValue = state.containerItems.reduce((s, it) => s + (it.value || 0), 0);
+      const containerAvgValue = state.containerItems.length ? Math.round(containerTotalValue / state.containerItems.length) : 0;
 
-      const maxRank = Math.max(...state.containerItems.map(it => TIER_RANK[it.poke.tier] || 1));
+      const maxRank = state.containerItems.length ? Math.max(...state.containerItems.map(it => TIER_RANK[it.poke.tier] || 1)) : 1;
       const topPool = state.containerItems.filter(it => (TIER_RANK[it.poke.tier] || 1) === maxRank);
       const highestItem = topPool[Math.floor(Math.random() * topPool.length)] || null;
       const twoRandom = pickRandomItems(2);
       const oneSilhouette = pickRandomItems(1)[0] || null;
-      const oneBox = pickRandomItems(1)[0] || null;
-      const oneFull = pickRandomItems(1)[0] || null;
+      const fiveBoxes = pickRandomItems(5);
+      const threeFull = pickRandomItems(3);
 
-      // Weighted sampling: lower DITTO_SCAN appearance probability (~0.18 relative weight vs 1.0 for others)
+      // Weighted sampling using CLUE_WEIGHTS
       const weightedPick = (pool, count) => {
         const remaining = [...pool];
         const picked = [];
         for (let k = 0; k < count && remaining.length; k++) {
-          const weights = remaining.map(c => (c.code === 'DITTO_SCAN' ? 0.18 : 1.0));
+          const weights = remaining.map(c => (c.code in CLUE_WEIGHTS ? CLUE_WEIGHTS[c.code] : 1.0));
           const totalW = weights.reduce((a, b) => a + b, 0);
           let r = Math.random() * totalW;
           let chosenIdx = remaining.length - 1;
@@ -905,22 +913,41 @@
       };
       const shuffled = weightedPick(CLUE_CATALOG, 6);
       state.shopClues = shuffled.map((c, idx) => {
+        const clueTier = tiers[Math.floor(Math.random() * tiers.length)];
+        const clueType = types[Math.floor(Math.random() * types.length)];
+        const typeCells = state.containerItems.filter(it => it.poke.type.includes(clueType)).reduce((s, it) => s + it.w * it.h, 0);
+        const tierItems = state.containerItems.filter(it => it.poke.tier === clueTier);
+        const tierCells = tierItems.reduce((s, it) => s + it.w * it.h, 0);
+        const tierTotalValue = tierItems.reduce((s, it) => s + (it.value || 0), 0);
+        const tierAvgValue = tierItems.length ? Math.round(tierTotalValue / tierItems.length) : 0;
+
         let displayName = c.name;
-        if (c.code === 'TYPE_REVEAL' || c.code === 'TYPE_OCCUPANCY') displayName = `${c.name}（${pickedType}屬性）`;
-        else if (c.code === 'TIER_REVEAL' || c.code === 'TIER_OCCUPANCY') displayName = `${c.name}（${TIER_LABEL[pickedTier]}）`;
+        if (c.code === 'TYPE_REVEAL' || c.code === 'TYPE_OCCUPANCY') displayName = `${c.name}（${clueType}屬性）`;
+        else if (c.code === 'TIER_REVEAL' || c.code === 'TIER_OCCUPANCY' || c.code === 'TIER_PRICE_SUMMARY') displayName = `${c.name}（${TIER_LABEL[clueTier]}）`;
+
+        let tierPriceMult = 1.0;
+        if (clueTier === 'S') {
+          if (c.code === 'TIER_REVEAL') tierPriceMult = 2.2;
+          else if (c.code === 'TIER_OCCUPANCY') tierPriceMult = 2.5;
+          else if (c.code === 'TIER_PRICE_SUMMARY') tierPriceMult = 1.8;
+        }
+        const finalPrice = Math.round((c.basePrice * tierPriceMult * mult) / 1000) * 1000;
+
         return {
           id: `clue_${state.round}_${state.refreshCount}_${idx}`,
           ...c,
           name: displayName,
-          price: Math.round((c.basePrice * mult) / 1000) * 1000,
+          price: finalPrice,
           payload: {
-            tier: pickedTier, type: pickedType, typeCells, tierCells,
+            tier: clueTier, type: clueType, typeCells, tierCells,
+            tierCount: tierItems.length, tierTotalValue, tierAvgValue,
+            containerAvgValue,
             count: state.containerItems.length, bigCount: bigItems.length, shinyCount,
-            randomUid: oneBox ? oneBox.uid : null,
+            randomUids: fiveBoxes.map(x => x.uid),
             silhouetteUid: oneSilhouette ? oneSilhouette.uid : null,
             twoUids: twoRandom.map(x => x.uid),
             highestUid: highestItem ? highestItem.uid : null,
-            fullUid: oneFull ? oneFull.uid : null
+            fullUids: threeFull.map(x => x.uid)
           }
         };
       });
@@ -1002,7 +1029,6 @@
       if (state.lastAuctionOverlayKey !== overlayKey || boardEl.querySelectorAll('.cell').length !== GRID_SIZE * GRID_SIZE) {
         state.lastAuctionOverlayKey = overlayKey;
         const layer = renderBaseGrid(boardEl, true);
-        const dittoScanned = state.boughtClues.some(x => x.code === 'DITTO_SCAN');
         const boxMap = new Map();
         const markBox = (it, border, priority, spriteId = null, allowPop = true, outlineOnly = true, shinyHint = false) => {
           if (!it) return;
@@ -1035,39 +1061,32 @@
           } else if (clue.code === 'RANDOM_TWO_TIERS') {
             (clue.payload.twoUids || []).forEach(uid => {
               const target = state.containerItems.find(it => it.uid === uid);
-              if (!target) return;
-              const isD = target.isDitto && dittoScanned;
-              markBox(target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], 3, null, true, true);
+              if (target) markBox(target, TIER_COLOR[target.poke.tier], 3, null, true, true);
             });
           } else if (clue.code === 'HIGHEST_TIER_BOX') {
             const target = state.containerItems.find(it => it.uid === clue.payload.highestUid);
-            if (target) {
-              const isD = target.isDitto && dittoScanned;
-              markBox(target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], 3, null, true, true);
-            }
+            if (target) markBox(target, TIER_COLOR[target.poke.tier], 3, null, true, true);
           } else if (clue.code === 'RANDOM_FULL_INFO') {
-            const target = state.containerItems.find(it => it.uid === clue.payload.fullUid);
-            if (target) {
-              const isD = target.isDitto && dittoScanned;
-              markBox(target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], 4, isD ? 132 : target.poke.id, true, false, !isD && !!target.isShiny);
-            }
+            const uids = Array.isArray(clue.payload.fullUids) ? clue.payload.fullUids : (clue.payload.fullUid ? [clue.payload.fullUid] : []);
+            uids.forEach(uid => {
+              const target = state.containerItems.find(it => it.uid === uid);
+              if (target) markBox(target, TIER_COLOR[target.poke.tier], 4, target.poke.id, true, false, !!target.isShiny);
+            });
           } else if (clue.code === 'RANDOM_BOX_REVEAL') {
-            const target = state.containerItems.find(it => it.uid === clue.payload.randomUid);
-            if (target) {
-              const isD = target.isDitto && dittoScanned;
-              markBox(target, isD ? DITTO_COLOR : TIER_COLOR[target.poke.tier], 3, null, true, true);
-            }
+            const uids = Array.isArray(clue.payload.randomUids) ? clue.payload.randomUids : (clue.payload.randomUid ? [clue.payload.randomUid] : []);
+            uids.forEach(uid => {
+              const target = state.containerItems.find(it => it.uid === uid);
+              if (target) markBox(target, TIER_COLOR[target.poke.tier], 3, null, true, true);
+            });
           } else if (clue.code === 'TYPE_REVEAL') {
-            // Grid/border clue: do not show who the Pokémon is
+            // Grid/border clue: always show disguised Pokémon info
             state.containerItems.filter(it => it.poke.type.includes(clue.payload.type)).forEach(it => {
-              const isD = it.isDitto && dittoScanned;
-              markBox(it, isD ? DITTO_COLOR : TIER_COLOR[it.poke.tier], 3, null, true, true);
+              markBox(it, TIER_COLOR[it.poke.tier], 3, null, true, true);
             });
           } else if (clue.code === 'TIER_REVEAL') {
-            // Grid/border clue: do not show who the Pokémon is
+            // Grid/border clue: always show disguised Pokémon info
             state.containerItems.filter(it => it.poke.tier === clue.payload.tier).forEach(it => {
-              const isD = it.isDitto && dittoScanned;
-              markBox(it, isD ? DITTO_COLOR : TIER_COLOR[it.poke.tier], 3, null, true, true);
+              markBox(it, TIER_COLOR[it.poke.tier], 3, null, true, true);
             });
           } else if (clue.code === 'BIG_MON_SCAN') {
             state.containerItems.filter(it => it.w * it.h >= 4).forEach(it => markBox(it, '#38bdf8', 1, null, false, true));
@@ -1124,8 +1143,8 @@
       if (clue.code === 'RANDOM_SILHOUETTE') return clue.payload && clue.payload.silhouetteUid ? [clue.payload.silhouetteUid] : [];
       if (clue.code === 'RANDOM_TWO_TIERS') return Array.isArray(clue.payload && clue.payload.twoUids) ? clue.payload.twoUids.filter(Boolean) : [];
       if (clue.code === 'HIGHEST_TIER_BOX') return clue.payload && clue.payload.highestUid ? [clue.payload.highestUid] : [];
-      if (clue.code === 'RANDOM_FULL_INFO') return clue.payload && clue.payload.fullUid ? [clue.payload.fullUid] : [];
-      if (clue.code === 'RANDOM_BOX_REVEAL') return clue.payload && clue.payload.randomUid ? [clue.payload.randomUid] : [];
+      if (clue.code === 'RANDOM_FULL_INFO') return Array.isArray(clue.payload && clue.payload.fullUids) ? clue.payload.fullUids.filter(Boolean) : (clue.payload && clue.payload.fullUid ? [clue.payload.fullUid] : []);
+      if (clue.code === 'RANDOM_BOX_REVEAL') return Array.isArray(clue.payload && clue.payload.randomUids) ? clue.payload.randomUids.filter(Boolean) : (clue.payload && clue.payload.randomUid ? [clue.payload.randomUid] : []);
       if (clue.code === 'TYPE_REVEAL') return state.containerItems.filter(it => it.poke.type.includes(clue.payload.type)).map(it => it.uid);
       if (clue.code === 'TIER_REVEAL') return state.containerItems.filter(it => it.poke.tier === clue.payload.tier).map(it => it.uid);
       if (clue.code === 'BIG_MON_SCAN') return state.containerItems.filter(it => it.w * it.h >= 4).map(it => it.uid);
@@ -1174,7 +1193,6 @@
 
     function renderTab() {
       const body = document.getElementById('tabBody');
-      const dittoScanned = state.boughtClues.some(x => x.code === 'DITTO_SCAN');
       if (state.activeTab === 'dex') {
         const typeOpts = ['ALL','草','火','水','蟲','一般','毒','電','地面','妖精','格鬥','超能力','岩石','冰','幽靈','龍'];
         const list = POKEDEX.filter(p => {
@@ -1219,6 +1237,16 @@
           let border = 'var(--border)';
           if (c.code === 'TYPE_OCCUPANCY') detail = `「${c.payload.type}」屬性佔 ${c.payload.typeCells} 格（含偽裝）`;
           else if (c.code === 'TIER_OCCUPANCY') { detail = `「${TIER_LABEL[c.payload.tier]}」佔 ${c.payload.tierCells} 格（含偽裝）`; border = TIER_COLOR[c.payload.tier]; }
+          else if (c.code === 'TIER_PRICE_SUMMARY') {
+            border = TIER_COLOR[c.payload.tier];
+            detail = c.payload.tierCount > 0
+              ? `「${TIER_LABEL[c.payload.tier]}」平均價格：${fmtMoney(c.payload.tierAvgValue)}｜總價格：${fmtMoney(c.payload.tierTotalValue)}`
+              : `本櫃無「${TIER_LABEL[c.payload.tier]}」寶可夢（平均 $0｜總價格 $0）`;
+          }
+          else if (c.code === 'CONTAINER_AVG_VALUE') {
+            border = '#facc15';
+            detail = `整個貨櫃每隻寶可夢平均價值：${fmtMoney(c.payload.containerAvgValue)}（依實際價值計算）`;
+          }
           else if (c.code === 'TIER_REVEAL') border = TIER_COLOR[c.payload.tier];
           else if (c.code === 'DITTO_SCAN') { border = DITTO_COLOR; detail = `偵測到 ${state.containerItems.filter(it => it.isDitto).length} 隻百變怪假扮`; }
           else if (c.code === 'SHINY_SCAN') detail = `閃光數量：${c.payload.shinyCount}`;
@@ -1226,29 +1254,37 @@
           else if (c.code === 'RANDOM_SILHOUETTE') {
             const t = state.containerItems.find(it => it.uid === c.payload.silhouetteUid);
             if (t) detail = `輪廓佔格：${t.w}×${t.h}（座標 ${t.x+1},${t.y+1}）`;
+          } else if (c.code === 'RANDOM_BOX_REVEAL') {
+            const uids = Array.isArray(c.payload.randomUids) ? c.payload.randomUids : (c.payload.randomUid ? [c.payload.randomUid] : []);
+            const parts = uids.map(uid => {
+              const t = state.containerItems.find(it => it.uid === uid);
+              return t ? `${TIER_LABEL[t.poke.tier]}（${t.w}×${t.h}）` : '';
+            }).filter(Boolean);
+            detail = parts.length ? `已標記 ${parts.length} 隻：${parts.join('、')}` : '';
           } else if (c.code === 'RANDOM_TWO_TIERS') {
             const parts = (c.payload.twoUids || []).map(uid => {
               const t = state.containerItems.find(it => it.uid === uid);
-              if (!t) return '';
-              return t.isDitto && dittoScanned ? '百變怪(粉紫框)' : `${TIER_LABEL[t.poke.tier]}（${t.w}×${t.h}）`;
+              return t ? `${TIER_LABEL[t.poke.tier]}（${t.w}×${t.h}）` : '';
             }).filter(Boolean);
             detail = parts.join('；');
           } else if (c.code === 'HIGHEST_TIER_BOX') {
             const t = state.containerItems.find(it => it.uid === c.payload.highestUid);
             if (t) {
-              const isD = t.isDitto && dittoScanned;
-              border = isD ? DITTO_COLOR : TIER_COLOR[t.poke.tier];
-              detail = isD ? '最高階目標為百變怪假扮（粉紫框）' : `最高品階：${TIER_LABEL[t.poke.tier]}（${t.w}×${t.h}）`;
+              border = TIER_COLOR[t.poke.tier];
+              detail = `最高品階：${TIER_LABEL[t.poke.tier]}（${t.w}×${t.h}）`;
             }
           } else if (c.code === 'RANDOM_FULL_INFO') {
-            const t = state.containerItems.find(it => it.uid === c.payload.fullUid);
-            if (t) {
-              const isD = t.isDitto && dittoScanned;
-              border = isD ? DITTO_COLOR : TIER_COLOR[t.poke.tier];
-              detail = isD
-                ? `已識破百變怪（假扮 #${t.poke.id} ${t.poke.name}，佔 ${t.w}×${t.h}，估值 $1,000）`
-                : `#${t.poke.id} ${t.poke.name}｜品階 ${TIER_LABEL[t.poke.tier]}｜屬性 ${t.poke.type}｜佔 ${t.w}×${t.h}｜${t.isShiny ? '閃光' : '普通'}`;
+            const uids = Array.isArray(c.payload.fullUids) ? c.payload.fullUids : (c.payload.fullUid ? [c.payload.fullUid] : []);
+            const lines = uids.map(uid => {
+              const t = state.containerItems.find(it => it.uid === uid);
+              if (!t) return '';
+              return `#${t.poke.id} ${t.poke.name}｜${TIER_LABEL[t.poke.tier]}｜${t.poke.type}｜${t.w}×${t.h}｜${t.isShiny ? '閃光' : '普通'}`;
+            }).filter(Boolean);
+            if (uids.length) {
+              const first = state.containerItems.find(it => it.uid === uids[0]);
+              if (first) border = TIER_COLOR[first.poke.tier];
             }
+            detail = lines.join('<br>');
           }
           const targetUids = getClueTargetUids(c);
           const hasTargets = Array.isArray(targetUids);
@@ -1256,7 +1292,13 @@
           return `<div class="clue-item ${hasTargets ? 'clickable' : ''}" data-clue-id="${c.id}" onclick="flashClueCells('${c.id}')" style="border-color:${border}"><div class="clue-top"><span>${i + 1}. ${c.name}</span><span style="font-size:11px;color:${hasTargets && targetUids.length ? 'var(--accent)' : 'var(--muted)'}">${statusTag}</span></div><div class="clue-effect">${c.effect}</div>${detail ? `<div class="clue-detail">${detail}</div>` : ''}</div>`;
         }).join('') : '<div style="color:var(--muted);font-size:13px;">尚未購買線索。</div>';
       } else {
-        body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:12px;color:var(--muted)">刷新次數：${state.refreshCount}</span><button onclick="refreshShop()">刷新（${fmtMoney(refreshCost())}）</button></div>` + state.shopClues.map(c => `<div class="clue-item" style="border-color:${c.code === 'DITTO_SCAN' ? DITTO_COLOR : 'var(--border)'}"><div class="clue-top"><span>${c.name}</span><span>${fmtMoney(c.price)}</span></div><div class="clue-effect">作用：${c.effect}</div><button onclick="buyClue('${c.id}')">購買線索</button></div>`).join('');
+        body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:12px;color:var(--muted)">刷新次數：${state.refreshCount}</span><button onclick="refreshShop()">刷新（${fmtMoney(refreshCost())}）</button></div>` + state.shopClues.map(c => {
+          let shopBorder = 'var(--border)';
+          if (c.code === 'DITTO_SCAN') shopBorder = DITTO_COLOR;
+          else if (c.code === 'CONTAINER_AVG_VALUE') shopBorder = '#facc15';
+          else if ((c.code === 'TIER_REVEAL' || c.code === 'TIER_OCCUPANCY' || c.code === 'TIER_PRICE_SUMMARY') && c.payload && c.payload.tier === 'S') shopBorder = TIER_COLOR.S;
+          return `<div class="clue-item" style="border-color:${shopBorder}"><div class="clue-top"><span>${c.name}</span><span>${fmtMoney(c.price)}</span></div><div class="clue-effect">作用：${c.effect}</div><button onclick="buyClue('${c.id}')">購買線索</button></div>`;
+        }).join('');
       }
     }
 
